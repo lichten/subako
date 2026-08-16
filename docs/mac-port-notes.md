@@ -79,11 +79,13 @@ Mac 版の割り当て:
 | ↑ / ↓ | 48px | Safari が「矢印キーでスクロール」を明記。WebKit / Chromium の 1 行 40px 相当 |
 | PageUp / PageDown(ノート型は fn+↑/↓) | 1 画面(数行残す) | Apple が fn+↑/↓ を "Scroll up/down one page" と明記。係数 0.875 は Chromium の `kMinFractionToStepWhenPaging` と同値 |
 | Home / End(ノート型は fn+←/→) | 先頭 / 末尾 | Apple が fn+←/→ を "Scroll to the beginning/end of a document" と明記 |
-| **Space / Shift+Space** | PageDown / PageUp と同量 | Safari・Chrome とも公式ドキュメントに明記。Windows 版では ListBox の選択トグルに使われていて空いていない |
+| Space / Shift+Space | PageDown / PageUp と同量 | Safari・Chrome とも公式ドキュメントに明記。Windows 版も採用済み (Shift のみ判定。Ctrl+Space は ListBox の選択トグルに残すため素通し) |
 | **Command+↑ / Command+↓** | 先頭 / 末尾 | Safari が「ページの左上/左下へ移動」と明記。ノート型には Home/End の物理キーが無いため実用上こちらが主役 |
 
-太字が Windows 版にない追加分。適用範囲もタイムラインとメディアグリッドの両方
-(Windows はタイムラインのみ)。←/→ は画像ビューアの前後移動に使うので割り当てない。
+太字 (Command+↑/↓) が Windows 版にない追加分 — ノート型 Mac に Home/End の物理キーが
+無いための慣習的な代替で、Windows 版には追加しない (意図したプラットフォーム差)。
+適用範囲は両版ともタイムラインとメディアグリッド。
+←/→ は画像ビューアの前後移動に使うので割り当てない。
 
 実装上の注意(いずれも Mac 固有):
 

@@ -86,4 +86,32 @@ public class KeyboardScrollBehaviorTests
 
         Assert.Equal(0, back);
     }
+
+    // MARK: Space の修飾キーポリシー (Windows 固有: Ctrl+Space は選択トグルに残す)
+
+    [Fact]
+    public void Space_NoModifier_ScrollsDown()
+    {
+        Assert.Equal(1, KeyboardScrollBehavior.SpaceDirection(System.Windows.Input.ModifierKeys.None));
+    }
+
+    [Fact]
+    public void Space_WithShift_ScrollsUp()
+    {
+        Assert.Equal(-1, KeyboardScrollBehavior.SpaceDirection(System.Windows.Input.ModifierKeys.Shift));
+    }
+
+    [Fact]
+    public void Space_WithControl_PassesThrough()
+    {
+        // ListBox の Ctrl+Space (選択トグル) を奪わない
+        Assert.Null(KeyboardScrollBehavior.SpaceDirection(System.Windows.Input.ModifierKeys.Control));
+    }
+
+    [Fact]
+    public void Space_WithControlShift_PassesThrough()
+    {
+        Assert.Null(KeyboardScrollBehavior.SpaceDirection(
+            System.Windows.Input.ModifierKeys.Control | System.Windows.Input.ModifierKeys.Shift));
+    }
 }

@@ -8,7 +8,8 @@ using Microsoft.Xaml.Behaviors;
 namespace TweetViewer.Behaviors;
 
 /// <summary>
-/// 上下/PageUp/PageDown/Home/End を「選択の移動」ではなく「ピクセル単位のスクロール」に置き換える。
+/// 上下/PageUp/PageDown/Home/End/Space を「選択の移動」ではなく「ピクセル単位のスクロール」に置き換える。
+/// Space = 1 画面下、Shift+Space = 1 画面上 (ブラウザと同じ。Mac 版 §5.7 と共通)。
 ///
 /// ListBox (Selector) の既定のキー操作は隣の ListBoxItem を選択して BringIntoView するため、
 /// 1回の押下で必ずツイート1件ぶん飛ぶ。ビューポートより背の高いツイートは途中が
@@ -25,6 +26,11 @@ namespace TweetViewer.Behaviors;
 /// 目標オフセットを溜め込まない (状態を持たない) のが重要:
 ///  - 溜めるとユーザー切替時に ScrollToTopOnResetBehavior の先頭復帰保留と綱引きになる
 ///  - 仮想化パネルは項目の実体化に応じて Extent を再推定するため、溜めた値はすぐ陳腐化する
+///
+/// キーボードフォーカスの獲得も担う: メディアグリッドは ListBoxItem が Focusable=False で
+/// セルクリックもフォーカスを取らないため、放っておくとキーが ListBox に届かない。
+/// クリック時と、表示切替 (タイムライン ⇄ メディア) で可視になった時に ListBox 本体へ
+/// フォーカスを移す (Mac 版の defaultFocus 相当)。
 /// </summary>
 public sealed class KeyboardScrollBehavior : Behavior<ListBox>
 {
@@ -51,15 +57,53 @@ public sealed class KeyboardScrollBehavior : Behavior<ListBox>
     {
         base.OnAttached();
         AssociatedObject.PreviewKeyDown += OnPreviewKeyDown;
+        AssociatedObject.PreviewMouseDown += OnPreviewMouseDown;
+        AssociatedObject.IsVisibleChanged += OnIsVisibleChanged;
+        AssociatedObject.Loaded += OnLoaded;
         AssociatedObject.Unloaded += OnUnloaded;
     }
 
     protected override void OnDetaching()
     {
         AssociatedObject.PreviewKeyDown -= OnPreviewKeyDown;
+        AssociatedObject.PreviewMouseDown -= OnPreviewMouseDown;
+        AssociatedObject.IsVisibleChanged -= OnIsVisibleChanged;
+        AssociatedObject.Loaded -= OnLoaded;
         AssociatedObject.Unloaded -= OnUnloaded;
         _scrollViewer = null;
         base.OnDetaching();
+    }
+
+    /// <summary>
+    /// 起動時のフォーカス獲得。起動時に表示されているリストは IsVisibleChanged が
+    /// 発火しない (最初から可視) ため、Loaded でも拾う。非表示側 (メディアグリッド) は
+    /// IsVisible が false なので何もしない。
+    /// </summary>
+    private void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        if (AssociatedObject.IsVisible && !AssociatedObject.IsKeyboardFocusWithin)
+            AssociatedObject.Focus();
+    }
+
+    /// <summary>
+    /// クリックでフォーカス獲得。メディアグリッドは項目が Focusable=False のため
+    /// クリックしてもキーボードフォーカスが入らない。既にリスト内にあれば何もしない
+    /// (タイムラインでは従来どおり Selector が項目へフォーカスを移す)。
+    /// </summary>
+    private void OnPreviewMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (!AssociatedObject.IsKeyboardFocusWithin)
+            AssociatedObject.Focus();
+    }
+
+    /// <summary>
+    /// 表示切替 (タイムライン ⇄ メディア) でフォーカス獲得。切替はツールバーの
+    /// RadioButton で行われフォーカスがそちらに残るため、クリックなしでキーが効くようにする。
+    /// </summary>
+    private void OnIsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if ((bool)e.NewValue)
+            AssociatedObject.Focus();
     }
 
     /// <summary>テンプレートが張り直された場合にキャッシュが古いまま残らないようにする。</summary>
@@ -67,8 +111,8 @@ public sealed class KeyboardScrollBehavior : Behavior<ListBox>
 
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
-        // 将来テンプレートに入力欄が入っても矢印キーを奪わないための保険
-        if (e.OriginalSource is TextBoxBase)
+        // 将来テンプレートに入力欄やボタンが入っても矢印キー・Space を奪わないための保険
+        if (e.OriginalSource is TextBoxBase or ButtonBase)
             return;
 
         // Loaded ではなく遅延解決する: ScrollChanged を購読しないので読み込み時点の参照は不要で、
@@ -97,6 +141,12 @@ public sealed class KeyboardScrollBehavior : Behavior<ListBox>
                 break;
             case Key.End:
                 target = sv.ScrollableHeight;
+                break;
+            case Key.Space:
+                if (SpaceDirection(Keyboard.Modifiers) is not { } direction)
+                    return;   // Ctrl+Space (選択トグル) 等は従来動作に委ねる
+                target = NextOffset(
+                    sv.VerticalOffset, direction * PageDelta(sv.ViewportHeight), sv.ScrollableHeight);
                 break;
             default:
                 return;
@@ -130,6 +180,16 @@ public sealed class KeyboardScrollBehavior : Behavior<ListBox>
             return 0;   // レイアウト前
         return Math.Max(viewportHeight * MinPageFraction, viewportHeight - PageOverlap);
     }
+
+    /// <summary>
+    /// Space キーの進行方向。修飾なし = +1 (1画面下)、Shift のみ = -1 (1画面上)。
+    /// Ctrl/Alt 等が付いていれば null = 素通し (ListBox の Ctrl+Space 選択トグルを奪わない。
+    /// Mac 版が Shift しか見ないのは Cmd+Space が OS に取られて届かないため —
+    /// Windows では届くので明示的に素通しを返す)。
+    /// </summary>
+    public static int? SpaceDirection(ModifierKeys modifiers) =>
+        (modifiers & ~ModifierKeys.Shift) != 0 ? null
+        : modifiers == ModifierKeys.Shift ? -1 : 1;
 
     private static T? FindDescendant<T>(DependencyObject root) where T : DependencyObject
     {

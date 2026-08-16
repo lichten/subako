@@ -130,11 +130,12 @@ Mac 版が即時再オープン、Windows 版が再起動という違いのみ�
 
 ## Windows 版仕様との既知差分 (今後の課題)
 
-- キーボードスクロール (§5.7) は Windows 版より対応キーが多い。
-  Windows は ↑/↓ / PageUp / PageDown / Home / End の 6 キーだが、Mac 版は
-  macOS と主要ブラウザの慣習に合わせて Space / Shift+Space (1 画面送り) と
-  Command+↑ / Command+↓ (先頭・末尾) を追加し、メディアグリッドにも適用している
-  (Windows はタイムラインのみ)。移動量の規則は共通。
+- キーボードスクロール (§5.7) の差は Command+↑ / Command+↓ (先頭・末尾) が
+  Mac 版のみにあることだけ。ノート型 Mac に Home/End の物理キーが無いための
+  慣習的な代替であり、Windows 版には追加しない (課題ではなく意図した
+  プラットフォーム差 — mac-port-notes §4.5)。それ以外のキー (↑/↓ / PageUp /
+  PageDown / Home / End / Space / Shift+Space)・移動量の規則・適用範囲
+  (タイムライン + メディアグリッド) は両版で共通。
 - ウィンドウ位置・サイズとサイドバー幅は Windows 版と同じく settings.json に持つ
   (§2.2)。SwiftUI の WindowGroup はサイズしか復元せず、位置は起動元アプリのある
   画面へ移し替えてしまうため自前で復元している (docs/mac-port-notes.md §4.6)。
