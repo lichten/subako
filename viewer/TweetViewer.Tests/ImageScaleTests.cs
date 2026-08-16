@@ -53,6 +53,39 @@ public class ImageScaleTests
         Assert.Equal(decodeWidth, ImageScales.ScaledDecodeWidth(q.DecodeWidth, scale));
     }
 
+    [Theory]
+    [InlineData(0.5, ImageScale.Half)]
+    [InlineData(1.0, ImageScale.Normal)]
+    [InlineData(2.0, ImageScale.Double)]
+    [InlineData(4.0, ImageScale.Quadruple)]
+    public void FromFactorは既知の段階を対応させる(double factor, ImageScale expected)
+    {
+        Assert.Equal(expected, ImageScales.FromFactor(factor));
+    }
+
+    [Theory]
+    [InlineData(3.0)]
+    [InlineData(1.5)]
+    [InlineData(0.0)]
+    [InlineData(-1.0)]
+    [InlineData(double.NaN)]
+    [InlineData(null)]
+    public void FromFactorは未知の値を等倍に落とす(double? factor)
+    {
+        // 最近傍丸めではなく等倍フォールバック (Mac 版 ImageScale(rawValue:) ?? .normal と共通規則)
+        Assert.Equal(ImageScale.Normal, ImageScales.FromFactor(factor));
+    }
+
+    [Theory]
+    [InlineData(ImageScale.Half)]
+    [InlineData(ImageScale.Normal)]
+    [InlineData(ImageScale.Double)]
+    [InlineData(ImageScale.Quadruple)]
+    public void FactorとFromFactorは往復する(ImageScale scale)
+    {
+        Assert.Equal(scale, ImageScales.FromFactor(ImageScales.Factor(scale)));
+    }
+
     [Fact]
     public void デコード幅は上限でクランプされる()
     {

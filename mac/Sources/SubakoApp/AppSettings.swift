@@ -23,9 +23,8 @@ final class AppSettings {
         var hasTagFilter: Bool?
         /// Mac 版独自: 閲覧専用モード (read_state を書かない — docs/mac-port-notes.md §3)
         var readOnlyMode: Bool?
-        /// Mac 版独自: タイムライン画像の既定表示倍率 (ImageScale.rawValue)。
-        /// Windows 版は常に等倍・非永続だが、設定はマシンローカルのため保存して良い
-        /// (docs/mac-port-notes.md「非永続の状態」)
+        /// タイムライン画像の既定表示倍率 (ImageScale.rawValue)。
+        /// Windows 版はキー名 DefaultImageScale で同等機能を持つ (ファイル自体は非共有)
         var defaultImageScale: Double?
         /// タイムラインの文字サイズ倍率 (TimelineFontScale.steps のいずれか)。
         /// Windows 版はキー名 TimelineFontScale で同等機能を持つ (ファイル自体は非共有)

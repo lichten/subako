@@ -127,6 +127,9 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void ResetFont() => FontScale = TimelineFontScale.Normal;
 
+    /// <summary>画像の既定表示倍率 (終了時保存用の読み出し口。正本は TweetList)。</summary>
+    public ImageScale DefaultImageScale => TweetList.DefaultImageScale;
+
     /// <summary>
     /// 期間フィルタの年 ComboBox 用。先頭は「(すべて)」固定。
     /// TagFilterOptions と同じ理由で Clear() 禁止 (Reset 通知で Selector が選択を捨てる)。
@@ -180,7 +183,7 @@ public sealed partial class MainViewModel : ObservableObject
         ViewerDatabase db, UserRepository users, TweetRepository tweets, TagRepository tags,
         JsonlImporter importer, ReadMarkQueue readQueue, FetchProcessService fetchService,
         IconCache iconCache, bool unreadOnly = false, long? tagFilterId = null, bool ascending = false,
-        double timelineFontScale = TimelineFontScale.Normal)
+        double timelineFontScale = TimelineFontScale.Normal, double? defaultImageScale = null)
     {
         // プロパティ経由だと SelectedUser 確定前に ResetListAsync が走るためフィールドを直接初期化
         _unreadOnly = unreadOnly;
@@ -195,7 +198,9 @@ public sealed partial class MainViewModel : ObservableObject
         _importer = importer;
         _iconCache = iconCache;
         FetchService = fetchService;
-        TweetList = new TweetListViewModel(db, tweets, readQueue, iconCache);
+        // 手書きされた settings.json でも壊れないよう既知の段階へ落とす (正規化の関所)
+        TweetList = new TweetListViewModel(db, tweets, readQueue, iconCache,
+            ImageScales.FromFactor(defaultImageScale));
         TweetList.UnreadDelta += OnUnreadDelta;
         MediaGrid = new MediaGridViewModel(db, tweets);
         UsersView = CollectionViewSource.GetDefaultView(Users);

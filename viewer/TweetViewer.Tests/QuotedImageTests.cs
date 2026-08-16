@@ -105,6 +105,57 @@ public sealed class QuotedImageTests : IAsyncDisposable
     }
 
     [Fact]
+    public void 既定倍率は本文と引用先の両方の初期値になる()
+    {
+        // ctor 引数の伝播 (TweetItemViewModel → ResolveImages → TweetImageViewModel) の配線ロック
+        PlaceImage("105", 1);
+        PlaceImage("105", 2);
+        var media = new[]
+        {
+            new TweetMediaRow("105", 1, "https://pbs.twimg.com/media/I.jpg", "jpg", MediaOrigin.Own),
+            new TweetMediaRow("105", 2, "https://pbs.twimg.com/media/J.jpg", "jpg", MediaOrigin.Quoted),
+        };
+        var list = new TweetListViewModel(
+            _db, new TweetRepository(_db), _readQueue, new IconCache(_dataDir));
+        var vm = new TweetItemViewModel(list, QuoteRow("105", "引用本文"), media, [], _dataDir,
+            "owner", null, new IconCache(_dataDir), new IconCache(_dataDir, "thumbnails"),
+            defaultImageScale: ImageScale.Double);
+
+        Assert.Equal(ImageScale.Double, vm.Images[0].Scale);
+        Assert.Equal(800, vm.Images[0].MaxDisplayWidth);          // Body 400 × 2
+        Assert.Equal(ImageScale.Double, vm.QuotedImages[0].Scale);
+        Assert.Equal(520, vm.QuotedImages[0].MaxDisplayWidth);    // Quoted 260 × 2
+    }
+
+    [Fact]
+    public void SetDefaultImageScale_は表示中の画像へ反映され_個別変更は保護される()
+    {
+        PlaceImage("106", 1);
+        PlaceImage("106", 2);
+        var media = new[]
+        {
+            new TweetMediaRow("106", 1, "https://pbs.twimg.com/media/K.jpg", "jpg", MediaOrigin.Own),
+            new TweetMediaRow("106", 2, "https://pbs.twimg.com/media/L.jpg", "jpg", MediaOrigin.Quoted),
+        };
+        var list = new TweetListViewModel(
+            _db, new TweetRepository(_db), _readQueue, new IconCache(_dataDir));
+        var vm = new TweetItemViewModel(list, QuoteRow("106", "引用本文"), media, [], _dataDir,
+            "owner", null, new IconCache(_dataDir), new IconCache(_dataDir, "thumbnails"));
+        list.Items.Add(vm);
+        vm.QuotedImages[0].SetScaleCommand.Execute(ImageScale.Quadruple);   // 個別変更
+
+        // ×1 のまま (実効 == 既定) では既定化メニューは無効
+        Assert.False(vm.Images[0].SetAsDefaultCommand.CanExecute(null));
+
+        vm.Images[0].SetScaleCommand.Execute(ImageScale.Double);
+        vm.Images[0].SetAsDefaultCommand.Execute(null);   // 「このサイズを既定にする」
+
+        Assert.Equal(ImageScale.Double, list.DefaultImageScale);
+        Assert.Equal(ImageScale.Double, vm.Images[0].Scale);
+        Assert.Equal(ImageScale.Quadruple, vm.QuotedImages[0].Scale);   // 個別変更済みは不変
+    }
+
+    [Fact]
     public void 本文と引用先で基準サイズが違う()
     {
         // 基準サイズの取り違えは XAML でしか観測できなくなるため、ここで固定する

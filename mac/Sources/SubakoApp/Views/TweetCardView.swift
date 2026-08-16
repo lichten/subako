@@ -128,7 +128,7 @@ struct TweetCardView: View {
                                 set: { _ in imageScales[image.id] = s }))
                         }
                         Divider()
-                        // Mac 版独自: 既定倍率の永続化 (mac/README.md 既知差分)
+                        // 既定倍率の永続化 (viewer-features.md §5.3 — Windows 版と共通仕様)
                         Button("このサイズを既定にする") {
                             app.settings.defaultImageScale = effective.rawValue
                             app.settings.save()

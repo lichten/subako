@@ -72,6 +72,8 @@ public partial class MainWindow : Window
         _settings.TagFilterId = Vm.SelectedTagFilter?.TagId;
         // 常に TimelineFontScale.Steps の要素なので上の非有限値ガードは不要
         _settings.TimelineFontScale = Vm.FontScale;
+        // こちらも常に既知の段階の Factor (0.5/1/2/4) なので同様にガード不要
+        _settings.DefaultImageScale = ImageScales.Factor(Vm.DefaultImageScale);
         if (SidebarColumn.ActualWidth > 0)
             _settings.SidebarWidth = SidebarColumn.ActualWidth;
         _settings.Save();

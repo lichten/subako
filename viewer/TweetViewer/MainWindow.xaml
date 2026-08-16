@@ -36,7 +36,8 @@
 
         <!-- 画像の右クリックメニュー。DataContext は PlacementTarget (画像の Border) から
              伝播するので TweetImageViewModel。共有インスタンス 1 つで全画像に効く。
-             倍率はセッション限りで永続化しない。
+             既定倍率は settings.json (DefaultImageScale) に永続化し、個別画像の
+             一時変更のみセッション限り。
              チェック印に IsCheckable/IsChecked を使わないのは、クリック時に IsChecked へ
              ローカル値が書かれてバインドが恒久的に壊れるため -->
         <ContextMenu x:Key="ImageSizeContextMenu">
@@ -72,6 +73,9 @@
                         ConverterParameter={x:Static vm:ImageScale.Quadruple}}" />
                 </MenuItem.Icon>
             </MenuItem>
+            <Separator />
+            <!-- 実効倍率が既定と同じときは CanExecute で disabled (Mac 版と同じ) -->
+            <MenuItem Header="このサイズを既定にする" Command="{Binding SetAsDefaultCommand}" />
         </ContextMenu>
 
         <!-- 本文/引用先で共通。基準サイズは VM 側 (ImageBaseSize) が持つので

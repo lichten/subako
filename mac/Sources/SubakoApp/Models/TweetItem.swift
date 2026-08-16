@@ -1,7 +1,8 @@
 import Foundation
 import SubakoCore
 
-/// 画像の表示倍率 (docs/viewer-features.md §5.3)。セッション限り。
+/// 画像の表示倍率 (docs/viewer-features.md §5.3)。個別の一時変更はセッション限りで、
+/// 既定倍率は settings.json (defaultImageScale) に永続化される。
 enum ImageScale: CGFloat, CaseIterable, Identifiable {
     case half = 0.5
     case normal = 1

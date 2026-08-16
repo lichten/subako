@@ -1,7 +1,8 @@
 namespace TweetViewer.ViewModels;
 
 /// <summary>
-/// 画像の表示倍率 (右クリックメニューの選択肢)。セッション限りで永続化しない。
+/// 画像の表示倍率 (右クリックメニューの選択肢)。既定倍率は settings.json
+/// (DefaultImageScale) に永続化し、個別画像の一時変更はセッション限り。
 /// double ではなく enum なのは、RelayCommand&lt;double&gt; だと CommandParameter から
 /// 渡る文字列を (double?) にキャストして実行時例外になるため。
 /// </summary>
@@ -38,6 +39,21 @@ public static class ImageScales
         ImageScale.Double => 2.0,
         ImageScale.Quadruple => 4.0,
         _ => 1.0,
+    };
+
+    /// <summary>
+    /// settings.json の値 (倍率の double) から段階へ。既知の段階 (0.5/1/2/4) 以外は
+    /// 等倍に落とす — 最近傍丸めではない (Mac 版 ImageScale(rawValue:) ?? .normal と
+    /// 共通規則。どちらかを変えたら両方直す)。0.5/1/2/4 は double で正確に表現でき
+    /// JSON 往復も無損失なので、厳密一致で安全。
+    /// </summary>
+    public static ImageScale FromFactor(double? factor) => factor switch
+    {
+        0.5 => ImageScale.Half,
+        1.0 => ImageScale.Normal,
+        2.0 => ImageScale.Double,
+        4.0 => ImageScale.Quadruple,
+        _ => ImageScale.Normal,   // null / NaN / 未知値すべてここ
     };
 
     public static double Scaled(double baseValue, ImageScale scale) => baseValue * Factor(scale);

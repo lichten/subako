@@ -44,14 +44,16 @@ public sealed partial class TweetItemViewModel : ObservableObject
         TweetListViewModel owner, TweetRow row, IReadOnlyList<TweetMediaRow> media,
         IReadOnlyList<VideoEntity> videoEntities,
         string imagesDir, string ownerDisplayName, string? ownerIconUrl, IconCache iconCache,
-        IconCache thumbnailCache)
+        IconCache thumbnailCache, ImageScale defaultImageScale = ImageScale.Normal)
     {
         _owner = owner;
         Row = row;
         _isRead = row.IsRead;
         OwnerDisplayName = ownerDisplayName;
-        Images = ResolveImages(media, imagesDir, m => m.Origin != MediaOrigin.Quoted, ImageBaseSize.Body);
-        QuotedImages = ResolveImages(media, imagesDir, m => m.Origin == MediaOrigin.Quoted, ImageBaseSize.Quoted);
+        Images = ResolveImages(media, imagesDir, m => m.Origin != MediaOrigin.Quoted,
+            ImageBaseSize.Body, defaultImageScale, owner.SetDefaultImageScale);
+        QuotedImages = ResolveImages(media, imagesDir, m => m.Origin == MediaOrigin.Quoted,
+            ImageBaseSize.Quoted, defaultImageScale, owner.SetDefaultImageScale);
 
         var mainUrl = (IsRetweet ? Row.RtIconUrl : null) ?? Row.AuthorIconUrl ?? ownerIconUrl;
         ResolveIcon(iconCache, mainUrl, path => MainIconPath = path);
@@ -215,15 +217,24 @@ public sealed partial class TweetItemViewModel : ObservableObject
     /// <summary>既読化(スクロール検知から)。二重呼び出しは owner 側で無視。</summary>
     public void MarkReadFromScroll() => _owner.MarkSeen(this);
 
+    /// <summary>既定倍率変更の反映 (TweetListViewModel の走査から)。</summary>
+    public void ApplyDefaultImageScale(ImageScale scale)
+    {
+        foreach (var image in Images)
+            image.ApplyDefault(scale);
+        foreach (var image in QuotedImages)
+            image.ApplyDefault(scale);
+    }
+
     private static List<TweetImageViewModel> ResolveImages(
         IReadOnlyList<TweetMediaRow> media, string imagesDir, Func<TweetMediaRow, bool> filter,
-        ImageBaseSize baseSize)
+        ImageBaseSize baseSize, ImageScale initialScale, Action<ImageScale> promoteDefault)
     {
         return media
             .Where(filter)
             .Select(m => LocalMediaFiles.Resolve(imagesDir, m.TweetId, m.Index, m.Ext))
             .OfType<string>()   // ダウンロード失敗で実ファイルが無い行は落とす
-            .Select(path => new TweetImageViewModel(path, baseSize))
+            .Select(path => new TweetImageViewModel(path, baseSize, initialScale, promoteDefault))
             .ToList();
     }
 }

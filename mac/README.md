@@ -142,10 +142,14 @@ mac-port-notes §3)。
 - ページ読込に失敗したとき、Windows 版は未処理例外としてダイアログを出して終了するが、
   Mac 版はページングを止めずにリスト内へ「読み込みに失敗しました / 再試行」を出す
   (mac-port-notes §3 のとおり、クラウド同期由来の一時的な失敗が起こりうるため)。
-- タイムライン画像の右クリックに「このサイズを既定にする」があり、既定の表示倍率を
-  settings.json (defaultImageScale) に保存できる。Windows 版は常に等倍・非永続
-  (viewer-features.md §5.3)。設定はマシンローカルのため mac-port-notes の
-  「非永続の状態」の許容範囲内。個別画像の一時変更は従来どおりセッション限り。
+- タイムライン画像の既定表示倍率 (viewer-features.md §5.3) は両版とも画像右クリックの
+  「このサイズを既定にする」で settings.json に保存する。設定キーは defaultImageScale
+  (Windows 版は DefaultImageScale) だが、設定ファイルはマシンローカルで共有しないため
+  差分ではない。既知の段階 (0.5/1/2/4) 以外は等倍に落とすフォールバック規則は共通仕様で、
+  純ロジックのテストは Windows 版 `ViewModels/ImageScale.cs` (`ImageScales.FromFactor`)
+  側にある — どちらかを変えたら両方直すこと。保存タイミングのみ Mac は即時、
+  Windows は終了時集約 (クラッシュ時にだけ差が見える)。
+  個別画像の一時変更は両版ともセッション限り。
 - タイムラインの文字サイズ変更 (viewer-features.md §5.8) は View メニューの
   「文字を大きく (⌘+) / 文字を小さく (⌘-) / 標準サイズ (⌘0)」で行う (Windows 版は
   Ctrl+± とツールバーボタン)。設定キーは timelineFontScale (Windows 版は

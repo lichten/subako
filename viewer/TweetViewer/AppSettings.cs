@@ -41,6 +41,9 @@ public sealed class AppSettings
     /// <summary>タイムラインの文字サイズ倍率 (null = 未保存で既定 1.0)。読込時に段階へ正規化される。</summary>
     public double? TimelineFontScale { get; set; }
 
+    /// <summary>タイムライン画像の既定表示倍率 (null = 未保存で等倍)。既知の段階 (0.5/1/2/4) 以外は等倍扱い。</summary>
+    public double? DefaultImageScale { get; set; }
+
     /// <summary>設定ファイルの場所 (エラーメッセージでの案内用に公開)。</summary>
     public static string SettingsPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),

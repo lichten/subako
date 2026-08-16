@@ -49,8 +49,12 @@ public sealed partial class TweetListViewModel : ObservableObject
     /// <summary>スクロール既読で未読数が1減るたびに発火(引数 = username)。</summary>
     public event Action<string, long>? UnreadDelta;
 
+    /// <summary>画像の既定表示倍率の正本 (settings.json の DefaultImageScale)。個別画像の一時変更より弱い。</summary>
+    private ImageScale _defaultImageScale;
+
     public TweetListViewModel(
-        ViewerDatabase db, TweetRepository repo, ReadMarkQueue readQueue, IconCache iconCache)
+        ViewerDatabase db, TweetRepository repo, ReadMarkQueue readQueue, IconCache iconCache,
+        ImageScale defaultImageScale = ImageScale.Normal)
     {
         _db = db;
         _repo = repo;
@@ -58,6 +62,23 @@ public sealed partial class TweetListViewModel : ObservableObject
         _iconCache = iconCache;
         _thumbnailCache = new IconCache(db.DataDir, "thumbnails");
         _videoReader = new RawVideoEntityReader(db);
+        _defaultImageScale = defaultImageScale;
+    }
+
+    /// <summary>終了時の保存用 (MainWindow.OnClosing から MainViewModel 経由で読む)。</summary>
+    public ImageScale DefaultImageScale => _defaultImageScale;
+
+    /// <summary>
+    /// 「このサイズを既定にする」(画像 VM からのコールバック)。UI スレッドから呼ばれ、
+    /// 個別変更していない表示中の画像へ即座に反映する (Mac 版と同じ挙動)。
+    /// </summary>
+    public void SetDefaultImageScale(ImageScale scale)
+    {
+        if (_defaultImageScale == scale)
+            return;
+        _defaultImageScale = scale;
+        foreach (var item in Items)
+            item.ApplyDefaultImageScale(scale);
     }
 
     /// <summary>表示対象を差し替える。archives が複数なら統合タイムライン (時系列にマージ)。</summary>
@@ -103,6 +124,7 @@ public sealed partial class TweetListViewModel : ObservableObject
                 return;   // リセットで破棄
 
             var archiveInfo = _archiveInfo;
+            var defaultScale = _defaultImageScale;   // Task.Run 内から読むため UI スレッドで捕捉
             var vms = await Task.Run(() =>
             {
                 var videos = _videoReader.ReadForPage(page.Rows);
@@ -118,7 +140,8 @@ public sealed partial class TweetListViewModel : ObservableObject
                             this, row,
                             page.Media.TryGetValue(row.TweetId, out var m) ? m : Array.Empty<TweetMediaRow>(),
                             videos.TryGetValue(row.TweetId, out var v) ? v : [],
-                            imagesDir, displayName, iconUrl, _iconCache, _thumbnailCache);
+                            imagesDir, displayName, iconUrl, _iconCache, _thumbnailCache,
+                            defaultScale);
                     })
                     .ToList();
             });
@@ -127,6 +150,12 @@ public sealed partial class TweetListViewModel : ObservableObject
 
             foreach (var pair in page.ArchivesByTweetId)
                 _duplicateArchives[pair.Key] = pair.Value;
+            // ページ構築中に「このサイズを既定にする」が実行された場合の取りこぼし防止
+            if (defaultScale != _defaultImageScale)
+            {
+                foreach (var vm in vms)
+                    vm.ApplyDefaultImageScale(_defaultImageScale);
+            }
             foreach (var vm in vms)
                 Items.Add(vm);
             if (page.Rows.Count > 0)
