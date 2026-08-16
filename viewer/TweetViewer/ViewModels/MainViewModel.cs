@@ -93,6 +93,41 @@ public sealed partial class MainViewModel : ObservableObject
     private bool _ascending;
 
     /// <summary>
+    /// タイムラインの文字サイズ倍率 (TimelineFontScale.Steps のいずれか)。
+    /// 拡大するのはツイートカードの文字だけで、アイコン径・画像・余白は据え置き。
+    /// 名前を TimelineFontScale にすると同名の static クラスが隠れるため FontScale。
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(BodyFontSize))]
+    [NotifyPropertyChangedFor(nameof(HeaderFontSize))]
+    [NotifyPropertyChangedFor(nameof(QuotedBodyFontSize))]
+    [NotifyPropertyChangedFor(nameof(MetaFontSize))]
+    [NotifyCanExecuteChangedFor(nameof(EnlargeFontCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ShrinkFontCommand))]
+    private double _fontScale;
+
+    public double BodyFontSize => TimelineFontBase.Body * FontScale;
+    public double HeaderFontSize => TimelineFontBase.Header * FontScale;
+    public double QuotedBodyFontSize => TimelineFontBase.QuotedBody * FontScale;
+    public double MetaFontSize => TimelineFontBase.Meta * FontScale;
+
+    // 端の段階での無効化はボタン (CanExecute) に出るだけで、ショートカットは
+    // 実行されても段階が据え置きになる — Mac 版と同じ挙動
+
+    [RelayCommand(CanExecute = nameof(CanEnlargeFont))]
+    private void EnlargeFont() => FontScale = TimelineFontScale.Larger(FontScale);
+
+    private bool CanEnlargeFont() => !TimelineFontScale.IsLargest(FontScale);
+
+    [RelayCommand(CanExecute = nameof(CanShrinkFont))]
+    private void ShrinkFont() => FontScale = TimelineFontScale.Smaller(FontScale);
+
+    private bool CanShrinkFont() => !TimelineFontScale.IsSmallest(FontScale);
+
+    [RelayCommand]
+    private void ResetFont() => FontScale = TimelineFontScale.Normal;
+
+    /// <summary>
     /// 期間フィルタの年 ComboBox 用。先頭は「(すべて)」固定。
     /// TagFilterOptions と同じ理由で Clear() 禁止 (Reset 通知で Selector が選択を捨てる)。
     /// 表示対象の実データ範囲 (UpdateYearOptionsAsync) に合わせて差分更新する。
@@ -144,11 +179,14 @@ public sealed partial class MainViewModel : ObservableObject
     public MainViewModel(
         ViewerDatabase db, UserRepository users, TweetRepository tweets, TagRepository tags,
         JsonlImporter importer, ReadMarkQueue readQueue, FetchProcessService fetchService,
-        IconCache iconCache, bool unreadOnly = false, long? tagFilterId = null, bool ascending = false)
+        IconCache iconCache, bool unreadOnly = false, long? tagFilterId = null, bool ascending = false,
+        double timelineFontScale = TimelineFontScale.Normal)
     {
         // プロパティ経由だと SelectedUser 確定前に ResetListAsync が走るためフィールドを直接初期化
         _unreadOnly = unreadOnly;
         _ascending = ascending;
+        // 手書きされた settings.json でも描画が壊れないよう既知の段階に丸める (正規化の関所はここ)
+        _fontScale = TimelineFontScale.Normalize(timelineFontScale);
         _initialTagFilterId = tagFilterId;
         _db = db;
         _users = users;

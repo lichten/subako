@@ -27,8 +27,8 @@ final class AppSettings {
         /// Windows 版は常に等倍・非永続だが、設定はマシンローカルのため保存して良い
         /// (docs/mac-port-notes.md「非永続の状態」)
         var defaultImageScale: Double?
-        /// Mac 版独自: タイムラインの文字サイズ倍率 (TimelineFontScale.steps のいずれか)。
-        /// Windows 版に同等機能は無い
+        /// タイムラインの文字サイズ倍率 (TimelineFontScale.steps のいずれか)。
+        /// Windows 版はキー名 TimelineFontScale で同等機能を持つ (ファイル自体は非共有)
         var timelineFontScale: Double?
     }
 

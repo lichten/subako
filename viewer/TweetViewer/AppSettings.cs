@@ -38,6 +38,9 @@ public sealed class AppSettings
     /// <summary>前回終了時のタグフィルタ。null = すべて表示、-1 = タグなし、それ以外 = tag_id。</summary>
     public long? TagFilterId { get; set; }
 
+    /// <summary>タイムラインの文字サイズ倍率 (null = 未保存で既定 1.0)。読込時に段階へ正規化される。</summary>
+    public double? TimelineFontScale { get; set; }
+
     /// <summary>設定ファイルの場所 (エラーメッセージでの案内用に公開)。</summary>
     public static string SettingsPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),

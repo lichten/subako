@@ -11,6 +11,15 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d">
+    <Window.InputBindings>
+        <!-- タイムラインの文字サイズ (ブラウザと同じ Ctrl+± / Ctrl+0。テンキーにも対応) -->
+        <KeyBinding Modifiers="Ctrl" Key="OemPlus" Command="{Binding EnlargeFontCommand}" />
+        <KeyBinding Modifiers="Ctrl" Key="Add" Command="{Binding EnlargeFontCommand}" />
+        <KeyBinding Modifiers="Ctrl" Key="OemMinus" Command="{Binding ShrinkFontCommand}" />
+        <KeyBinding Modifiers="Ctrl" Key="Subtract" Command="{Binding ShrinkFontCommand}" />
+        <KeyBinding Modifiers="Ctrl" Key="D0" Command="{Binding ResetFontCommand}" />
+        <KeyBinding Modifiers="Ctrl" Key="NumPad0" Command="{Binding ResetFontCommand}" />
+    </Window.InputBindings>
     <Window.Resources>
         <!-- ツイート行の右クリックメニュー。Style Setter 内に直接書くと Click ハンドラの
              接続 ID がずれて起動時に InvalidCastException になるためリソースに置く -->
@@ -323,6 +332,11 @@
                     <Separator />
                     <Button Content="設定" Padding="8,2" Click="Settings_Click"
                             ToolTip="データフォルダの場所や Python パスを変更します" />
+                    <Separator />
+                    <Button Content="A-" Command="{Binding ShrinkFontCommand}" Padding="8,2"
+                            ToolTip="タイムラインの文字を小さく (Ctrl+-)" />
+                    <Button Content="A+" Command="{Binding EnlargeFontCommand}" Padding="8,2"
+                            ToolTip="タイムラインの文字を大きく (Ctrl++)" />
                 </ToolBar>
             </ToolBarTray>
 
@@ -380,18 +394,22 @@
                                 </Grid>
                                 <StackPanel Grid.Column="2" Margin="10,8,12,8">
                                     <!-- RT ヘッダ (○○さんがリツイート) -->
-                                    <emoji:TextBlock Text="{Binding RtHeader}" Foreground="#00BA7C" FontSize="12"
+                                    <emoji:TextBlock Text="{Binding RtHeader}" Foreground="#00BA7C"
+                                                     FontSize="{Binding DataContext.MetaFontSize, RelativeSource={RelativeSource AncestorType=Window}}"
                                                      Margin="0,0,0,2"
                                                      Visibility="{Binding IsRetweet, Converter={StaticResource BoolToVis}}" />
 
                                     <!-- ヘッダ行 (RT は RT元作者) -->
                                     <DockPanel>
                                         <TextBlock DockPanel.Dock="Right" Text="{Binding CreatedAtLocal}"
-                                                   Foreground="#666" FontSize="12" VerticalAlignment="Center" />
+                                                   Foreground="#666" VerticalAlignment="Center"
+                                                   FontSize="{Binding DataContext.MetaFontSize, RelativeSource={RelativeSource AncestorType=Window}}" />
                                         <StackPanel Orientation="Horizontal">
-                                            <emoji:TextBlock Text="{Binding HeaderDisplayName}" FontSize="13"
+                                            <emoji:TextBlock Text="{Binding HeaderDisplayName}"
+                                                             FontSize="{Binding DataContext.HeaderFontSize, RelativeSource={RelativeSource AncestorType=Window}}"
                                                              FontWeight="Bold" VerticalAlignment="Center" />
-                                            <TextBlock FontSize="13" Foreground="#666" Margin="6,0,0,0"
+                                            <TextBlock Foreground="#666" Margin="6,0,0,0"
+                                                       FontSize="{Binding DataContext.HeaderFontSize, RelativeSource={RelativeSource AncestorType=Window}}"
                                                        VerticalAlignment="Center">
                                                 <Run Text="@" /><Run Text="{Binding HeaderUsername, Mode=OneWay}" />
                                             </TextBlock>
@@ -399,13 +417,15 @@
                                     </DockPanel>
 
                                     <!-- 返信ヘッダ -->
-                                    <emoji:TextBlock Text="{Binding ReplyHeader}" Foreground="#1D9BF0" FontSize="12"
+                                    <emoji:TextBlock Text="{Binding ReplyHeader}" Foreground="#1D9BF0"
+                                                     FontSize="{Binding DataContext.MetaFontSize, RelativeSource={RelativeSource AncestorType=Window}}"
                                                      Margin="0,2,0,0"
                                                      Visibility="{Binding IsReply, Converter={StaticResource BoolToVis}}" />
 
                                     <!-- 本文 (URL リンク化 + カラー絵文字) -->
                                     <TextBlock behaviors:LinkifiedTextBehavior.Text="{Binding DisplayText}"
-                                               TextWrapping="Wrap" Margin="0,4,0,0" FontSize="14" />
+                                               TextWrapping="Wrap" Margin="0,4,0,0"
+                                               FontSize="{Binding DataContext.BodyFontSize, RelativeSource={RelativeSource AncestorType=Window}}" />
 
                                     <!-- 画像 (右クリックで表示サイズを変更。セッション限り) -->
                                     <ItemsControl ItemsSource="{Binding Images}" Margin="0,6,0,0"
@@ -459,12 +479,14 @@
                                                         </Image.Clip>
                                                     </Image>
                                                 </Grid>
-                                                <emoji:TextBlock Text="{Binding QuotedHeader}" FontSize="12"
+                                                <emoji:TextBlock Text="{Binding QuotedHeader}"
+                                                                 FontSize="{Binding DataContext.MetaFontSize, RelativeSource={RelativeSource AncestorType=Window}}"
                                                                  FontWeight="SemiBold" Foreground="#555"
                                                                  VerticalAlignment="Center" />
                                             </StackPanel>
                                             <TextBlock behaviors:LinkifiedTextBehavior.Text="{Binding QuotedText}"
-                                                       TextWrapping="Wrap" FontSize="13" Margin="0,2,0,0" />
+                                                       TextWrapping="Wrap" Margin="0,2,0,0"
+                                                       FontSize="{Binding DataContext.QuotedBodyFontSize, RelativeSource={RelativeSource AncestorType=Window}}" />
                                             <!-- 引用先の画像 (基準は本文より小さめ。VM の ImageBaseSize.Quoted) -->
                                             <ItemsControl ItemsSource="{Binding QuotedImages}" Margin="0,6,0,0"
                                                           ItemTemplate="{StaticResource TweetImageTemplate}"
@@ -501,7 +523,8 @@
                                     </Border>
 
                                     <!-- カウント -->
-                                    <TextBlock Text="{Binding CountsText}" Foreground="#888" FontSize="12"
+                                    <TextBlock Text="{Binding CountsText}" Foreground="#888"
+                                               FontSize="{Binding DataContext.MetaFontSize, RelativeSource={RelativeSource AncestorType=Window}}"
                                                Margin="0,6,0,0" />
                                 </StackPanel>
                             </Grid>

@@ -70,6 +70,7 @@ fetcher の場所(`main.py` のあるフォルダ)が未設定でも、閲覧機
 | `UnreadOnly` | 「未読のみ」フィルタの状態 |
 | `Ascending` | 「古い順」の状態(false = 新しい順) |
 | `TagFilterId` | タグフィルタ(null = すべて、-1 = (タグなし)、その他 = tag_id) |
+| `TimelineFontScale` | タイムラインの文字サイズ倍率(7 段階、既定 1.0。範囲外は最寄り段階へ正規化) |
 
 **永続化されない状態**(再起動で既定に戻る): 表示モード(タイムライン/メディア)、
 統合タイムラインの ON/OFF、選択中のユーザー/検索、期間フィルタ、画像の表示倍率。
@@ -253,6 +254,20 @@ fetcher の場所(`main.py` のあるフォルダ)が未設定でも、閲覧機
   `この期間のツイートはありません` / `この期間のメディアはありません` を表示
   (ロード完了後にのみ出す)。
 - (参考) `Behaviors/KeyboardScrollBehavior.cs`, `Behaviors/ScrollToTopOnResetBehavior.cs`
+
+### 5.8 タイムラインの文字サイズ変更
+
+- Ctrl+`+` / Ctrl+`-` で 1 段ずつ拡大・縮小、Ctrl+`0` で標準に戻す(テンキーにも対応)。
+  ツールバー末尾の `A-` / `A+` ボタンでも操作でき、端の段階では無効化される。
+- 倍率は 7 段階 `0.85 / 1.0 / 1.15 / 1.3 / 1.5 / 1.75 / 2.0`(ブラウザのズーム段階に
+  近い刻み)。`settings.json` の `TimelineFontScale` に永続化し、手書き等の未知の値は
+  最寄りの段階へ正規化する。
+- 拡大するのはツイートカードの文字だけ(本文・ヘッダ・日時・カウント・引用。リンク・
+  絵文字も追随)。アイコン径・画像・余白・サイドバー・ダイアログ・画像ビューアは据え置き。
+- 行の高さは実測ベースなので自動既読(§8.2)は影響を受けない。
+- 段階と正規化の規則は Windows 版 `ViewModels/TimelineFontScale.cs` と Mac 版
+  `SubakoCore/Text/TimelineFontScale.swift` の共通仕様(どちらかを変えたら両方直す)。
+- (参考) `ViewModels/TimelineFontScale.cs`, `Behaviors/LinkifiedTextBehavior.cs`
 
 ## 6. メディアビュー
 

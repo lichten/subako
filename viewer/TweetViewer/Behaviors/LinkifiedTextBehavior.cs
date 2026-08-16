@@ -65,9 +65,12 @@ public static class LinkifiedTextBehavior
         {
             if (m.Index != pos)
                 textBlock.Inlines.Add(new Run(text[pos..m.Index]));
+            // FontSize はローカル値を設定しない。EmojiInline の FontSize は
+            // TextElement.FontSize (継承 DP) で、親 TextBlock の値変更に追随して
+            // 自動で再描画される。焼き込むと継承が切れ、タイムラインの文字サイズ
+            // 変更時に絵文字だけ取り残される
             textBlock.Inlines.Add(new EmojiInline
             {
-                FontSize = textBlock.FontSize,
                 Foreground = Brushes.Black,
                 Text = m.Value,
             });

@@ -1,6 +1,7 @@
 import CoreGraphics
 
-/// タイムライン文字サイズの倍率 (Mac 版独自 — mac/README.md「Windows 版仕様との既知差分」)。
+/// タイムライン文字サイズの倍率。段階と丸めは Windows 版
+/// viewer/TweetViewer/ViewModels/TimelineFontScale.cs と共通仕様 — どちらかを変えたら両方直すこと。
 /// 連続値ではなく段階を持たせるのは、⌘+/⌘- の 1 打ごとに変化が体感できる粒度に揃えるため。
 public enum TimelineFontScale {
     public static let normal: CGFloat = 1.0

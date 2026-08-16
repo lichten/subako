@@ -70,6 +70,8 @@ public partial class MainWindow : Window
         _settings.UnreadOnly = Vm.UnreadOnly;
         _settings.Ascending = Vm.Ascending;
         _settings.TagFilterId = Vm.SelectedTagFilter?.TagId;
+        // 常に TimelineFontScale.Steps の要素なので上の非有限値ガードは不要
+        _settings.TimelineFontScale = Vm.FontScale;
         if (SidebarColumn.ActualWidth > 0)
             _settings.SidebarWidth = SidebarColumn.ActualWidth;
         _settings.Save();
