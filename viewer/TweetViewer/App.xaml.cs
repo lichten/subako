@@ -88,7 +88,8 @@ public partial class App : Application
 
         var mainVm = new MainViewModel(db, users, tweets, tags, importer, _readQueue, fetchService, iconCache,
             settings.UnreadOnly, settings.TagFilterId, settings.Ascending,
-            settings.TimelineFontScale ?? TimelineFontScale.Normal, settings.DefaultImageScale);
+            settings.TimelineFontScale ?? TimelineFontScale.Normal, settings.DefaultImageScale,
+            logError: _log!.WriteException);   // _log は OnStartup 冒頭で必ず生成済み
         var window = new MainWindow(settings) { DataContext = mainVm };
         MainWindow = window;
         // 初回セットアップで OnExplicitShutdown に切り替えた場合はここで通常動作に戻す

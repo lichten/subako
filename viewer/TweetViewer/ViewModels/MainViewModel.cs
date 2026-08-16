@@ -186,11 +186,15 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>前回終了時のタグフィルタ (InitializeAsync で Tags 読込後に適用)。</summary>
     private readonly long? _initialTagFilterId;
 
+    /// <summary>完全な例外をログへ (App の AppLog.WriteException を注入。テストでは null)。</summary>
+    private readonly Action<string, Exception>? _logError;
+
     public MainViewModel(
         ViewerDatabase db, UserRepository users, TweetRepository tweets, TagRepository tags,
         JsonlImporter importer, ReadMarkQueue readQueue, FetchProcessService fetchService,
         IconCache iconCache, bool unreadOnly = false, long? tagFilterId = null, bool ascending = false,
-        double timelineFontScale = TimelineFontScale.Normal, double? defaultImageScale = null)
+        double timelineFontScale = TimelineFontScale.Normal, double? defaultImageScale = null,
+        Action<string, Exception>? logError = null)
     {
         // プロパティ経由だと SelectedUser 確定前に ResetListAsync が走るためフィールドを直接初期化
         _unreadOnly = unreadOnly;
@@ -208,8 +212,11 @@ public sealed partial class MainViewModel : ObservableObject
         // 手書きされた settings.json でも壊れないよう既知の段階へ落とす (正規化の関所)
         TweetList = new TweetListViewModel(db, tweets, readQueue, iconCache,
             ImageScales.FromFactor(defaultImageScale));
+        _logError = logError;
         TweetList.UnreadDelta += OnUnreadDelta;
+        TweetList.LoadFailed += ex => ReportLoadFailure("タイムライン読込エラー", "TweetList.LoadMore", ex);
         MediaGrid = new MediaGridViewModel(db, tweets);
+        MediaGrid.LoadFailed += ex => ReportLoadFailure("メディア読込エラー", "MediaGrid.LoadMore", ex);
         UsersView = CollectionViewSource.GetDefaultView(Users);
         UsersView.Filter = FilterUser;
         SearchesView = CollectionViewSource.GetDefaultView(Searches);
@@ -489,28 +496,53 @@ public sealed partial class MainViewModel : ObservableObject
 
     partial void OnIsMediaViewChanged(bool value) => _ = ResetListAsync();
 
+    /// <summary>
+    /// ページ読込失敗の報告 (リスト VM の LoadFailed から)。バナーは VM 側の LoadError が
+    /// 出すので、ここではステータスバーとログのみ (Mac 版 statusMessage と同じ文言)。
+    /// 表示は ex.Message (SQL を含まない)、完全な例外はログにだけ残す。
+    /// </summary>
+    private void ReportLoadFailure(string prefix, string context, Exception ex)
+    {
+        StatusText = $"{prefix}: {ex.Message}";
+        _logError?.Invoke(context, ex);
+    }
+
     /// <summary>ResetListAsync の並走ガード (年リスト取得の await 中に次のリセットが始まりうる)。</summary>
     private int _resetListVersion;
 
     private async Task ResetListAsync()
     {
         var version = ++_resetListVersion;
-        // 表示中 (タグフィルタ適用後) のスナップショット。列挙中の Refresh は例外になる
-        List<ArchiveInfo> archives =
-            IsAllTimeline ? VisibleArchives()
-            : SelectedSearch is { } search ? [new ArchiveInfo(search.Username, search.Label, null)]
-            : SelectedUser is { } user ? [new ArchiveInfo(user.Username, user.DisplayName, user.IconUrl)]
-            : [];
-        var usernames = archives.Select(a => a.Username).ToList();
+        try
+        {
+            // 表示中 (タグフィルタ適用後) のスナップショット。列挙中の Refresh は例外になる
+            List<ArchiveInfo> archives =
+                IsAllTimeline ? VisibleArchives()
+                : SelectedSearch is { } search ? [new ArchiveInfo(search.Username, search.Label, null)]
+                : SelectedUser is { } user ? [new ArchiveInfo(user.Username, user.DisplayName, user.IconUrl)]
+                : [];
+            var usernames = archives.Select(a => a.Username).ToList();
 
-        await UpdateYearOptionsAsync(usernames);
-        if (version != _resetListVersion)
-            return;   // より新しいリセットが開始済み (古い range で上書きしない)
+            await UpdateYearOptionsAsync(usernames);
+            if (version != _resetListVersion)
+                return;   // より新しいリセットが開始済み (古い range で上書きしない)
 
-        var range = BuildDateRange();
-        await (IsMediaView
-            ? MediaGrid.ResetAsync(usernames, range, Ascending)
-            : TweetList.ResetAsync(archives, UnreadOnly, range, Ascending));
+            var range = BuildDateRange();
+            await (IsMediaView
+                ? MediaGrid.ResetAsync(usernames, range, Ascending)
+                : TweetList.ResetAsync(archives, UnreadOnly, range, Ascending));
+        }
+        catch (Exception ex)
+        {
+            // 呼び出し元の多くが fire-and-forget (_ = ResetListAsync()) や async void で、
+            // ここで握らないと無言の失敗かクラッシュダイアログになる。ページロード自体の
+            // 失敗はリスト VM 側の catch が吸収するため、ここに届くのは年リスト取得
+            // (GetDateBoundsAsync) や既読フラッシュ等のリセット準備の失敗だけ
+            if (version != _resetListVersion)
+                return;
+            StatusText = $"一覧の更新に失敗しました: {ex.Message}";
+            _logError?.Invoke("ResetListAsync", ex);
+        }
     }
 
     /// <summary>年→月→日の連鎖クリアで ResetListAsync を多重発火させないためのフラグ。</summary>

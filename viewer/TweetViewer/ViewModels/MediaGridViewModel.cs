@@ -59,6 +59,17 @@ public sealed partial class MediaGridViewModel : ObservableObject
     [ObservableProperty]
     private bool _showEmptyNotice;
 
+    /// <summary>ページ読込失敗の表示用メッセージ (null = エラーなし)。成功・リセットで消える。</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasLoadError))]
+    private string? _loadError;
+
+    /// <summary>失敗バナーの Visibility 用 (null→Visibility コンバータを持たない流儀に合わせる)。</summary>
+    public bool HasLoadError => LoadError is not null;
+
+    /// <summary>ページ読込失敗の通知 (StatusText 表示とログは MainViewModel 側で行う)。</summary>
+    public event Action<Exception>? LoadFailed;
+
     public MediaGridViewModel(ViewerDatabase db, TweetRepository repo)
     {
         _db = db;
@@ -75,6 +86,7 @@ public sealed partial class MediaGridViewModel : ObservableObject
         _dateRange = dateRange;
         _cursor = null;
         ShowEmptyNotice = false;
+        LoadError = null;
         Rows.Clear();
         FlatItems.Clear();
         HasMore = usernames.Count > 0;
@@ -139,6 +151,21 @@ public sealed partial class MediaGridViewModel : ObservableObject
             }
             HasMore = page.Count == PageSize;
             ShowEmptyNotice = _dateRange is not null && FlatItems.Count == 0;
+            LoadError = null;   // スクロールによる自動再試行で成功した場合もここで消える
+        }
+        catch (OperationCanceledException)
+        {
+            // キャンセルはエラー表示にしない (TweetListViewModel と同じ扱い)
+        }
+        catch (Exception ex)
+        {
+            // クラウド同期由来の一時的な読取失敗が起こりうる (docs/mac-port-notes.md §3)。
+            // HasMore と _cursor・Rows/FlatItems は成功時にしか更新されないため、
+            // 「再試行」か次のスクロールで同じページをそのまま引き直せる
+            if (version != _resetVersion)
+                return;   // 旧世代の失敗を新しい表示に出さない
+            LoadError = ex.Message;
+            LoadFailed?.Invoke(ex);
         }
         finally
         {

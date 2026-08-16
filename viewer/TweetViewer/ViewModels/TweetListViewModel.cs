@@ -46,6 +46,17 @@ public sealed partial class TweetListViewModel : ObservableObject
     [ObservableProperty]
     private bool _showEmptyNotice;
 
+    /// <summary>ページ読込失敗の表示用メッセージ (null = エラーなし)。成功・リセットで消える。</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasLoadError))]
+    private string? _loadError;
+
+    /// <summary>失敗バナーの Visibility 用 (null→Visibility コンバータを持たない流儀に合わせる)。</summary>
+    public bool HasLoadError => LoadError is not null;
+
+    /// <summary>ページ読込失敗の通知 (StatusText 表示とログは MainViewModel 側で行う)。</summary>
+    public event Action<Exception>? LoadFailed;
+
     /// <summary>スクロール既読で未読数が1減るたびに発火(引数 = username)。</summary>
     public event Action<string, long>? UnreadDelta;
 
@@ -99,6 +110,7 @@ public sealed partial class TweetListViewModel : ObservableObject
         _dateRange = dateRange;
         _cursor = null;
         ShowEmptyNotice = false;
+        LoadError = null;
         Items.Clear();
         HasMore = archives.Count > 0;
         if (archives.Count > 0)
@@ -165,6 +177,22 @@ public sealed partial class TweetListViewModel : ObservableObject
             }
             HasMore = page.Rows.Count == PageSize;
             ShowEmptyNotice = _dateRange is not null && Items.Count == 0;
+            LoadError = null;   // スクロールによる自動再試行で成功した場合もここで消える
+        }
+        catch (OperationCanceledException)
+        {
+            // キャンセルはエラー表示にしない (現状 ct は渡していないが、将来配線しても
+            // バナーに化けないよう明示しておく)
+        }
+        catch (Exception ex)
+        {
+            // クラウド同期由来の一時的な読取失敗が起こりうる (docs/mac-port-notes.md §3)。
+            // HasMore と _cursor は成功時にしか更新されないため、「再試行」か次の
+            // スクロールで同じページをそのまま引き直せる。完全な例外は LoadFailed 経由でログへ
+            if (version != _resetVersion)
+                return;   // 旧世代の失敗を新しい表示に出さない
+            LoadError = ex.Message;
+            LoadFailed?.Invoke(ex);
         }
         finally
         {

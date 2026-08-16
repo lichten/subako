@@ -16,7 +16,8 @@ public sealed record MediaPageRow(
     string TweetId, int Idx, string Ext, long SortKey, long IdInt,
     string FullText, string CreatedAtUtc, string Username, string? AuthorUsername);
 
-public sealed class TweetRepository
+// sealed にしない: テストが読取メソッドを override して失敗を注入する (LoadErrorRecoveryTests)
+public class TweetRepository
 {
     private readonly ViewerDatabase _db;
 
@@ -33,7 +34,7 @@ public sealed class TweetRepository
     /// 重複コピー間で必ず一致し、カーソル条件・unreadOnly はパーティション単位で
     /// 丸ごと効く (代表の選択やページ境界を歪めない)。
     /// </summary>
-    public Task<TweetPage> GetPageAsync(
+    public virtual Task<TweetPage> GetPageAsync(
         IReadOnlyList<string> usernames, bool unreadOnly, (long SortKey, long IdInt)? after, int limit,
         DateRangeFilter? range = null, bool ascending = false, CancellationToken ct = default)
     {
@@ -237,7 +238,7 @@ public sealed class TweetRepository
     /// 重複排除は GetPageAsync と同じ理由・同じ規則で、パーティションは (tweet_id, idx)
     /// (tweet_id だけだと複数枚画像が 1 枚に潰れる)。
     /// </summary>
-    public Task<List<MediaPageRow>> GetMediaPageAsync(
+    public virtual Task<List<MediaPageRow>> GetMediaPageAsync(
         IReadOnlyList<string> usernames, (long SortKey, long IdInt, int Idx)? after, int limit,
         DateRangeFilter? range = null, bool ascending = false, CancellationToken ct = default)
     {
@@ -320,7 +321,7 @@ public sealed class TweetRepository
     }
 
     /// <summary>表示対象全体の sort_key の最小/最大 (期間フィルタの年リスト用)。行が無ければ null。</summary>
-    public Task<(long Min, long Max)?> GetDateBoundsAsync(
+    public virtual Task<(long Min, long Max)?> GetDateBoundsAsync(
         IReadOnlyList<string> usernames, CancellationToken ct = default)
     {
         if (usernames.Count == 0)

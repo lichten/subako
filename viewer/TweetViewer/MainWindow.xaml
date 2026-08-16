@@ -615,6 +615,44 @@
                            HorizontalAlignment="Center" VerticalAlignment="Center"
                            Visibility="{Binding ShowEmptyNotice, Converter={StaticResource BoolToVis}}" />
             </Grid>
+
+            <!-- ページ読込失敗の下端バナー (viewer-features.md §5.6。Mac 版はリスト内フッター)。
+                 再試行ボタンがクリックを受けるため IsHitTestVisible=False は付けない
+                 (外側 Grid は Background 無しで透過し、Border の範囲だけがクリックを受ける) -->
+            <Grid Visibility="{Binding IsMediaView, Converter={StaticResource InverseBoolToVis}}">
+                <Border DataContext="{Binding TweetList}"
+                        Visibility="{Binding HasLoadError, Converter={StaticResource BoolToVis}}"
+                        VerticalAlignment="Bottom"
+                        Background="#F2FFFFFF" BorderBrush="#E1E8ED" BorderThickness="0,1,0,0"
+                        Padding="12,8">
+                    <StackPanel HorizontalAlignment="Center">
+                        <TextBlock Text="読み込みに失敗しました" FontWeight="SemiBold" FontSize="13"
+                                   HorizontalAlignment="Center" />
+                        <TextBlock Text="{Binding LoadError}" Foreground="#888" FontSize="12"
+                                   TextWrapping="Wrap" TextAlignment="Center" MaxWidth="480"
+                                   Margin="0,2,0,6" />
+                        <Button Content="再試行" Command="{Binding LoadMoreCommand}"
+                                Padding="16,3" HorizontalAlignment="Center" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+            <Grid Visibility="{Binding IsMediaView, Converter={StaticResource BoolToVis}}">
+                <Border DataContext="{Binding MediaGrid}"
+                        Visibility="{Binding HasLoadError, Converter={StaticResource BoolToVis}}"
+                        VerticalAlignment="Bottom"
+                        Background="#F2FFFFFF" BorderBrush="#E1E8ED" BorderThickness="0,1,0,0"
+                        Padding="12,8">
+                    <StackPanel HorizontalAlignment="Center">
+                        <TextBlock Text="読み込みに失敗しました" FontWeight="SemiBold" FontSize="13"
+                                   HorizontalAlignment="Center" />
+                        <TextBlock Text="{Binding LoadError}" Foreground="#888" FontSize="12"
+                                   TextWrapping="Wrap" TextAlignment="Center" MaxWidth="480"
+                                   Margin="0,2,0,6" />
+                        <Button Content="再試行" Command="{Binding LoadMoreCommand}"
+                                Padding="16,3" HorizontalAlignment="Center" />
+                    </StackPanel>
+                </Border>
+            </Grid>
             </Grid>
         </DockPanel>
 
