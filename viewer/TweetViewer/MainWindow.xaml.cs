@@ -93,6 +93,8 @@ public partial class MainWindow : Window
 
     private async void AddUser_Click(object sender, RoutedEventArgs e)
     {
+        if (!EnsureWritable())
+            return;
         var dialog = new AddUserDialog { Owner = this };
         if (dialog.ShowDialog() == true && dialog.Username is { Length: > 0 } username)
         {
@@ -111,6 +113,8 @@ public partial class MainWindow : Window
     /// <summary>ツイート右クリック「@xxx をユーザーに追加」。表示中ユーザー/検索のタグを引き継ぐ。</summary>
     private async void MenuAddAuthor_Click(object sender, RoutedEventArgs e)
     {
+        if (!EnsureWritable())
+            return;
         if (sender is not MenuItem { DataContext: TweetItemViewModel tweet } ||
             tweet.AddableAuthorUsername is not { } username)
             return;
@@ -143,7 +147,8 @@ public partial class MainWindow : Window
     /// <summary>「タグ」サブメニューを開くたびに現在のタグ一覧から項目を作り直す (ユーザー行・検索行の両対応)。</summary>
     private void TagMenu_SubmenuOpened(object sender, RoutedEventArgs e)
     {
-        if (sender is not MenuItem menu)
+        // 閲覧専用では親メニューごと無効化済みだが、開かれても項目を組み立てない
+        if (Vm.IsReadOnly || sender is not MenuItem menu)
             return;
         Func<long, bool> hasTag;
         Func<TagItemViewModel, bool, Task> toggle;
@@ -209,7 +214,8 @@ public partial class MainWindow : Window
 
     private void MenuBackfill_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not MenuItem { DataContext: UserItemViewModel user } || Vm.IsFetching)
+        if (sender is not MenuItem { DataContext: UserItemViewModel user } || Vm.IsFetching ||
+            !EnsureWritable())
             return;
         var dialog = new BackfillDialog { Owner = this };
         if (dialog.ShowDialog() == true)
@@ -219,7 +225,7 @@ public partial class MainWindow : Window
     private void StartFetch(string username, FetchMode mode, int? maxRequests,
         string? searchQuery = null, string? backfillSince = null)
     {
-        if (Vm.IsFetching || !EnsureFetcherConfigured())
+        if (Vm.IsFetching || !EnsureWritable() || !EnsureFetcherConfigured())
             return;
         var dialogVm = new FetchDialogViewModel(
             Vm.FetchService, username, Vm.OnFetchCompletedAsync, mode, maxRequests, searchQuery,
@@ -229,8 +235,32 @@ public partial class MainWindow : Window
 
     /// <summary>
     /// 取得機能は fetcher (main.py) の場所が設定されているときだけ使える。
-    /// 未設定 = 閲覧専用モード。案内を出して false を返す (データ閲覧は妨げない)。
+    /// 未設定 = 取得機能なし。案内を出して false を返す (データ閲覧は妨げない)。
     /// </summary>
+    /// <summary>閲覧専用モード中は書込操作を案内付きで中止する (EnsureFetcherConfigured と同じ流儀)。</summary>
+    private bool EnsureWritable()
+    {
+        if (!Vm.IsReadOnly)
+            return true;
+        MessageBox.Show(
+            "閲覧専用モードのため、この操作はできません。\n" +
+            "「設定」で閲覧専用モードを解除し、再起動してください。",
+            AppInfo.Name, MessageBoxButton.OK, MessageBoxImage.Information);
+        return false;
+    }
+
+    /// <summary>
+    /// ユーザー行・検索行の右クリックメニュー。全項目が書込操作のため、
+    /// 閲覧専用モードでは開いた時点で一括無効化する (閲覧専用は起動中不変なので戻さない)。
+    /// </summary>
+    private void ArchiveContextMenu_Opened(object sender, RoutedEventArgs e)
+    {
+        if (!Vm.IsReadOnly || sender is not ContextMenu menu)
+            return;
+        foreach (var item in menu.Items.OfType<MenuItem>())
+            item.IsEnabled = false;
+    }
+
     private bool EnsureFetcherConfigured()
     {
         if (!string.IsNullOrWhiteSpace(_settings.RepoDir))
@@ -275,7 +305,7 @@ public partial class MainWindow : Window
     /// </summary>
     private void UpdateAllVisible_Click(object sender, RoutedEventArgs e)
     {
-        if (Vm.IsFetching || !EnsureFetcherConfigured())
+        if (Vm.IsFetching || !EnsureWritable() || !EnsureFetcherConfigured())
             return;
         // 列挙中に Refresh() が走ると例外になるため、開始時にスナップショットを取る
         var users = Vm.UsersView.Cast<UserItemViewModel>().ToList();
@@ -309,7 +339,7 @@ public partial class MainWindow : Window
     /// </summary>
     private async void ImportFollowings_Click(object sender, RoutedEventArgs e)
     {
-        if (Vm.IsFetching || !EnsureFetcherConfigured())
+        if (Vm.IsFetching || !EnsureWritable() || !EnsureFetcherConfigured())
             return;
         var dialog = new ImportFollowingsDialog(Vm.Tags) { Owner = this };
         if (dialog.ShowDialog() != true)
@@ -383,7 +413,7 @@ public partial class MainWindow : Window
     {
         // StartFetch より先に検索バケットを作るため、fetcher 未設定はここで弾く
         // (弾かないと空のバケットだけが残る)
-        if (Vm.IsFetching || !EnsureFetcherConfigured())
+        if (Vm.IsFetching || !EnsureWritable() || !EnsureFetcherConfigured())
             return;
         var dialog = new SearchDialog { Owner = this };
         if (dialog.ShowDialog() != true)
@@ -396,7 +426,7 @@ public partial class MainWindow : Window
     private async void AddTrending_Click(object sender, RoutedEventArgs e)
     {
         // AddSearch_Click と同じ理由で、バケットを作る前に fetcher 未設定を弾く
-        if (Vm.IsFetching || !EnsureFetcherConfigured())
+        if (Vm.IsFetching || !EnsureWritable() || !EnsureFetcherConfigured())
             return;
         var dialog = new TrendingDialog { Owner = this };
         if (dialog.ShowDialog() != true)
@@ -407,7 +437,8 @@ public partial class MainWindow : Window
 
     private void MenuSearchUpdate_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not MenuItem { DataContext: SearchItemViewModel item } || Vm.IsFetching)
+        if (sender is not MenuItem { DataContext: SearchItemViewModel item } || Vm.IsFetching ||
+            !EnsureWritable())
             return;
         // リクエスト上限は差分更新でも必須 (BackfillDialog を上限入力に再利用)
         var dialog = new BackfillDialog { Owner = this, Title = "検索を更新 (差分取得)" };
@@ -420,7 +451,7 @@ public partial class MainWindow : Window
         // メニュー側でも IsEnabled で塞いでいるが、期間演算子入りクエリのバックフィルは
         // 再開状態を壊すため念のためここでも弾く (docs/trending-jp.md §10.3-2)
         if (sender is not MenuItem { DataContext: SearchItemViewModel item } ||
-            Vm.IsFetching || item.IsPeriodScopedSearch)
+            Vm.IsFetching || item.IsPeriodScopedSearch || !EnsureWritable())
             return;
         var dialog = new SearchBackfillDialog { Owner = this };
         if (dialog.ShowDialog() == true)
@@ -431,7 +462,8 @@ public partial class MainWindow : Window
     private async void MenuSearchEdit_Click(object sender, RoutedEventArgs e)
     {
         // 取得中の編集はクエリ書き換えが競合するため不可
-        if (sender is not MenuItem { DataContext: SearchItemViewModel item } || Vm.IsFetching)
+        if (sender is not MenuItem { DataContext: SearchItemViewModel item } || Vm.IsFetching ||
+            !EnsureWritable())
             return;
         var dialog = new SearchEditDialog(item.Name, item.Query) { Owner = this };
         if (dialog.ShowDialog() == true)
@@ -441,7 +473,8 @@ public partial class MainWindow : Window
     /// <summary>取得中の削除は Python 側がフォルダを書き戻すため不可。</summary>
     private async void MenuSearchDelete_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not MenuItem { DataContext: SearchItemViewModel item } || Vm.IsFetching)
+        if (sender is not MenuItem { DataContext: SearchItemViewModel item } || Vm.IsFetching ||
+            !EnsureWritable())
             return;
         var dialog = new DeleteArchiveDialog($"検索「{item.Label}」を削除しますか?", item.TweetCount)
         {
@@ -453,7 +486,8 @@ public partial class MainWindow : Window
 
     private async void MenuUserDelete_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not MenuItem { DataContext: UserItemViewModel item } || Vm.IsFetching)
+        if (sender is not MenuItem { DataContext: UserItemViewModel item } || Vm.IsFetching ||
+            !EnsureWritable())
             return;
         var dialog = new DeleteArchiveDialog($"@{item.Username} を削除しますか?", item.TweetCount)
         {

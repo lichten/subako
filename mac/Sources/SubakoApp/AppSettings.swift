@@ -21,7 +21,8 @@ final class AppSettings {
         var ascending: Bool?
         var tagFilterId: Int64?
         var hasTagFilter: Bool?
-        /// Mac 版独自: 閲覧専用モード (read_state を書かない — docs/mac-port-notes.md §3)
+        /// 閲覧専用モード (read_state を書かない — docs/mac-port-notes.md §3)。
+        /// Windows 版はキー名 ReadOnlyMode で同等機能を持つ (ファイル自体は非共有)
         var readOnlyMode: Bool?
         /// タイムライン画像の既定表示倍率 (ImageScale.rawValue)。
         /// Windows 版はキー名 DefaultImageScale で同等機能を持つ (ファイル自体は非共有)

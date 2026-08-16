@@ -157,6 +157,9 @@ public sealed partial class TweetItemViewModel : ObservableObject
 
     public bool CanAddAuthor => AddableAuthorUsername is not null;
 
+    /// <summary>メニューの IsEnabled 用 (追加可能かつ閲覧専用モードでない)。</summary>
+    public bool CanAddAuthorNow => CanAddAuthor && !_owner.IsReadOnly;
+
     /// <summary>MenuItem Header 用。_ はアクセスキー記号のため __ にエスケープ。</summary>
     public string AddAuthorMenuHeader => AddableAuthorUsername is { } u
         ? $"@{u.Replace("_", "__")} をユーザーに追加"
@@ -207,8 +210,10 @@ public sealed partial class TweetItemViewModel : ObservableObject
         }
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanToggleRead))]
     private Task ToggleRead() => _owner.ToggleReadAsync(this);
+
+    private bool CanToggleRead() => !_owner.IsReadOnly;
 
     [RelayCommand]
     private void OpenInBrowser() =>

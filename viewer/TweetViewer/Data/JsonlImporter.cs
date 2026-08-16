@@ -24,6 +24,7 @@ public sealed class JsonlImporter
     public async Task<ImportResult> ImportUserAsync(
         string username, IProgress<ImportProgress>? progress = null, CancellationToken ct = default)
     {
+        _db.ThrowIfReadOnly();
         var jsonlPath = _db.JsonlPath(username);
         if (!File.Exists(jsonlPath))
             return new ImportResult(0, 0, 0);
@@ -44,6 +45,7 @@ public sealed class JsonlImporter
     public async Task<ImportResult> RebuildUserAsync(
         string username, IProgress<ImportProgress>? progress = null, CancellationToken ct = default)
     {
+        _db.ThrowIfReadOnly();
         await _db.WriteLock.WaitAsync(ct).ConfigureAwait(false);
         try
         {

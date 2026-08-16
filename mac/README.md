@@ -123,8 +123,10 @@ swift run subako-smoke "<コピーしたフォルダ>" --import  # 書込 + 差�
 - ログ: `~/Library/Logs/Subako/yyyyMMdd.log` (7 世代)
 
 設定の「閲覧専用モード」を有効にすると viewer.db を `mode=ro&immutable=1` で開き、
-既読・タグ等を一切書き込まない (Windows 側との同時利用時の既読ロスト対策 —
-mac-port-notes §3)。
+既読・タグ等を一切書き込まない (別マシンとの同時利用時の既読ロスト対策 —
+mac-port-notes §3)。Windows 版にも同じ設定がある (viewer-features.md §1.4。
+設定キーは readOnlyMode / ReadOnlyMode でファイル自体は非共有)。切替の反映は
+Mac 版が即時再オープン、Windows 版が再起動という違いのみ。
 
 ## Windows 版仕様との既知差分 (今後の課題)
 

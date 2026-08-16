@@ -9,7 +9,7 @@ namespace TweetViewer;
 /// これが効くのは 2 つの配置: 開発中 (viewer/TweetViewer/bin/... 配下で動くため
 /// 祖先にリポジトリがある) と、公開ビルド (fetcher 一式を exe と同じフォルダに
 /// 同梱する方針 — docs/release-plan.md §2-1。この場合は最初の判定で一致する)。
-/// どちらでもなければ空のままとなり、閲覧専用モードで動く。
+/// どちらでもなければ空のままとなり、取得機能なしで動く。
 /// </summary>
 public sealed class AppSettings
 {
@@ -43,6 +43,13 @@ public sealed class AppSettings
 
     /// <summary>タイムライン画像の既定表示倍率 (null = 未保存で等倍)。既知の段階 (0.5/1/2/4) 以外は等倍扱い。</summary>
     public double? DefaultImageScale { get; set; }
+
+    /// <summary>
+    /// 閲覧専用モード。viewer.db を mode=ro&amp;immutable=1 で開き、既読・タグ等を一切
+    /// 書き込まない (別 PC との同時利用時の既読ロスト対策 — docs/mac-port-notes.md §3)。
+    /// 変更は再起動後に反映。
+    /// </summary>
+    public bool ReadOnlyMode { get; set; }
 
     /// <summary>設定ファイルの場所 (エラーメッセージでの案内用に公開)。</summary>
     public static string SettingsPath => Path.Combine(

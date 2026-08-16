@@ -34,25 +34,52 @@ Mac 版など別プラットフォームのビューアを実装する際に、�
 - (参考) `App.xaml.cs`, `ViewModels/MainViewModel.cs` (`InitializeAsync`),
   `Data/UserRepository.cs` (`RegisterExistingDataDirsAsync` / `RegisterExistingSearchDirsAsync`)
 
-### 1.3 閲覧専用モード
+### 1.3 取得機能なし (fetcher 未設定)
 
 fetcher の場所(`main.py` のあるフォルダ)が未設定でも、閲覧機能はすべて使える。
 取得系の操作をしたときだけ「取得機能を使うには fetcher の場所が必要。設定から指定を。
 既存データの閲覧はこのまま使える」と案内して中止する。
 **閲覧だけなら Python も API キーも不要**というのが製品の前提(README)。
+DB への書き込み(既読・タグ等)は通常どおり行われる — 一切書かないモードは
+§1.4 の閲覧専用モード。
 - (参考) `MainWindow.xaml.cs` (`EnsureFetcherConfigured`)
+
+### 1.4 閲覧専用モード (ReadOnlyMode)
+
+設定のチェックボックスで有効化すると、viewer.db を `mode=ro&immutable=1` で開き
+**一切書き込まない**。クラウド同期フォルダを複数 PC (Windows 版・Mac 版) で使うときの
+既読ロスト対策(mac-port-notes.md §3)。Mac 版と共通仕様。
+
+- DDL・マイグレーション・`PRAGMA journal_mode=WAL`・終了時チェックポイントを全てスキップ。
+  schema_version が**完全一致の DB のみ**開ける(新しければ従来どおりのエラー、古い/未作成なら
+  「閲覧専用モードでは更新できないため、解除して一度起動してください」の案内で終了)。
+- 既読が付かない: スクロール自動既読は楽観 UI 更新ごと止まる(未読のまま)。手動トグルも無効。
+- 書込系 UI をすべて無効化: ユーザー/検索の追加・削除・更新・バックフィル・タグ・
+  フォロー一括登録・今日の話題・インデックス再構築・「表示中をすべて更新」。
+  ユーザー行・検索行の右クリックメニューは全項目が灰色。「ブラウザで開く」等の閲覧操作は有効。
+- ステータスバー左端にオレンジの「閲覧専用モード」バッジを表示。
+- アイコン・サムネイルのキャッシュ (`data/icons/` 等) は消しても再取得可能な派生データ
+  なので、閲覧専用でも通常どおりダウンロード・保存する(Mac 版と同じ判断)。
+- 切替は**再起動方式**(設定保存時に再起動プロンプト)。同一プロセスで immutable 接続と
+  通常接続を同居させると SQLite のロック状態が壊れるため、開き直しはしない。
+- 書込メソッドは DB 層の関所 (`ViewerDatabase.ThrowIfReadOnly`) でも throw する
+  (UI の無効化を突き抜けたバグの検出器。SQLite 自身の拒否が最後の防衛線)。
+- (参考) `Data/ViewerDatabase.cs`, `Services/ReadMarkQueue.cs`,
+  `MainWindow.xaml.cs` (`EnsureWritable`), `TweetViewer.Tests/ReadOnlyModeTests.cs`
 
 ## 2. 設定と永続化
 
-### 2.1 設定ダイアログ(3 項目)
+### 2.1 設定ダイアログ(4 項目)
 
 | 項目 | 意味 | 検証 |
 |---|---|---|
 | データフォルダ | `data/` 一式の場所。クラウド同期フォルダで共有可能な旨の注意文つき | 存在しないパスはエラー |
 | fetcher の場所 | `main.py` のあるフォルダ。空欄 = 取得機能を使わない | 指定時は `main.py` の存在を検証 |
 | Python パス | 空欄なら PATH の python を使う | — |
+| 閲覧専用モード | チェックボックス(§1.4)。既読・タグなどを書き込まない | — |
 
-データフォルダを変更したら「今すぐ再起動しますか?」を出し、Yes で自プロセスを再起動する。
+データフォルダまたは閲覧専用モードを変更したら「今すぐ再起動しますか?」を出し、
+Yes で自プロセスを再起動する。
 - (参考) `Views/SettingsDialog.xaml(.cs)`
 
 ### 2.2 永続化される状態(Windows 版は `%APPDATA%\Subako\settings.json`)
@@ -72,6 +99,7 @@ fetcher の場所(`main.py` のあるフォルダ)が未設定でも、閲覧機
 | `TagFilterId` | タグフィルタ(null = すべて、-1 = (タグなし)、その他 = tag_id) |
 | `TimelineFontScale` | タイムラインの文字サイズ倍率(7 段階、既定 1.0。範囲外は最寄り段階へ正規化) |
 | `DefaultImageScale` | タイムライン画像の既定表示倍率(0.5/1/2/4、既定 1.0。既知の段階以外は等倍扱い) |
+| `ReadOnlyMode` | 閲覧専用モード(§1.4。既定 false) |
 
 **永続化されない状態**(再起動で既定に戻る): 表示モード(タイムライン/メディア)、
 統合タイムラインの ON/OFF、選択中のユーザー/検索、期間フィルタ、

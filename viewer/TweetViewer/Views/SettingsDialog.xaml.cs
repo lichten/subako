@@ -9,15 +9,18 @@ public partial class SettingsDialog : Window
 {
     private readonly AppSettings _settings;
     private readonly string _originalDataDir;
+    private readonly bool _originalReadOnly;
 
     public SettingsDialog(AppSettings settings)
     {
         InitializeComponent();
         _settings = settings;
         _originalDataDir = settings.EffectiveDataDir;
+        _originalReadOnly = settings.ReadOnlyMode;
         DataDirBox.Text = settings.DataDir;
         RepoDirBox.Text = settings.RepoDir;
         PythonPathBox.Text = settings.PythonPath;
+        ReadOnlyBox.IsChecked = settings.ReadOnlyMode;
     }
 
     private void Browse_Click(object sender, RoutedEventArgs e)
@@ -69,12 +72,18 @@ public partial class SettingsDialog : Window
         _settings.DataDir = dataDir;
         _settings.RepoDir = repoDir;
         _settings.PythonPath = PythonPathBox.Text.Trim() is { Length: > 0 } py ? py : "python";
+        _settings.ReadOnlyMode = ReadOnlyBox.IsChecked == true;
         _settings.Save();
 
-        if (!string.Equals(_settings.EffectiveDataDir, _originalDataDir, StringComparison.OrdinalIgnoreCase))
+        // 閲覧専用の切替は再起動方式。同一プロセスで immutable 接続と通常接続を
+        // 同居させると SQLite のロック状態が壊れるため、開き直しはしない
+        var dataDirChanged = !string.Equals(
+            _settings.EffectiveDataDir, _originalDataDir, StringComparison.OrdinalIgnoreCase);
+        var readOnlyChanged = _settings.ReadOnlyMode != _originalReadOnly;
+        if (dataDirChanged || readOnlyChanged)
         {
             var restart = MessageBox.Show(
-                "データフォルダの変更は再起動後に反映されます。今すぐ再起動しますか?",
+                "データフォルダ・閲覧専用モードの変更は再起動後に反映されます。今すぐ再起動しますか?",
                 AppInfo.Name, MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (restart == MessageBoxResult.Yes && Environment.ProcessPath is { } exe)
             {

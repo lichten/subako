@@ -6,6 +6,7 @@ namespace TweetViewer.Services;
 /// <summary>
 /// スクロール既読化のバッチ書込。1秒毎 or 100件到達で read_state に
 /// 1トランザクションで INSERT する。クローズ/ユーザー切替時は FlushAsync を呼ぶこと。
+/// 閲覧専用モードでは何も書かない (ループ自体を起動せず、Enqueue も捨てる)。
 /// </summary>
 public sealed class ReadMarkQueue : IAsyncDisposable
 {
@@ -13,6 +14,7 @@ public sealed class ReadMarkQueue : IAsyncDisposable
     private static readonly TimeSpan FlushInterval = TimeSpan.FromSeconds(1);
 
     private readonly ViewerDatabase _db;
+    private readonly bool _readOnly;
     private readonly Dictionary<string, string> _pending = new();   // tweet_id -> username
     private readonly object _lock = new();
     private readonly PeriodicTimer _timer;
@@ -22,12 +24,15 @@ public sealed class ReadMarkQueue : IAsyncDisposable
     public ReadMarkQueue(ViewerDatabase db)
     {
         _db = db;
+        _readOnly = db.IsReadOnly;
         _timer = new PeriodicTimer(FlushInterval);
-        _loop = Task.Run(FlushLoopAsync);
+        _loop = _readOnly ? Task.CompletedTask : Task.Run(FlushLoopAsync);
     }
 
     public void Enqueue(string tweetId, string username)
     {
+        if (_readOnly)
+            return;
         var flushNow = false;
         lock (_lock)
         {
@@ -52,6 +57,8 @@ public sealed class ReadMarkQueue : IAsyncDisposable
 
     public async Task FlushAsync()
     {
+        if (_readOnly)
+            return;
         List<KeyValuePair<string, string>> batch;
         lock (_lock)
         {

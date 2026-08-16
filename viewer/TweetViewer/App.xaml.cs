@@ -43,11 +43,26 @@ public partial class App : Application
         }
         settings.Save();
 
-        var db = new ViewerDatabase(settings.EffectiveDataDir);
+        if (settings.ReadOnlyMode)
+            _log.Write("閲覧専用モードで起動 (viewer.db へ書き込みません)");
+        var db = new ViewerDatabase(settings.EffectiveDataDir, settings.ReadOnlyMode);
         try
         {
             db.EnsureCreated();
             _db = db;   // 開けた DB だけ終了時のチェックポイント対象にする
+        }
+        catch (ReadOnlyNeedsMigrationException ex)
+        {
+            // 閲覧専用モードは版が完全一致の DB しか開けない。起動不能で設定画面も
+            // 開けないため、settings.json の場所まで案内する
+            _log?.WriteException("EnsureCreated", ex);
+            MessageBox.Show(
+                $"{ex.Message}\n\n" +
+                $"データフォルダ: {settings.EffectiveDataDir}\n" +
+                $"設定ファイル: {AppSettings.SettingsPath}",
+                AppInfo.Name, MessageBoxButton.OK, MessageBoxImage.Error);
+            Shutdown(1);
+            return;
         }
         catch (SchemaTooNewException ex)
         {

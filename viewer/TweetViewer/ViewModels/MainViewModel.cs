@@ -172,7 +172,14 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>取得サブプロセスの多重起動防止(全「更新」ボタンを disable)。</summary>
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(RebuildCommand))]
+    [NotifyPropertyChangedFor(nameof(CanStartFetch))]
     private bool _isFetching;
+
+    /// <summary>閲覧専用モード (起動時に決まり以後不変なので通常プロパティで足りる)。</summary>
+    public bool IsReadOnly => _db.IsReadOnly;
+
+    /// <summary>取得・登録系ボタンの IsEnabled (取得中でなく、閲覧専用でもない)。</summary>
+    public bool CanStartFetch => !IsFetching && !IsReadOnly;
 
     private readonly IconCache _iconCache;
 
@@ -213,28 +220,34 @@ public sealed partial class MainViewModel : ObservableObject
     public async Task InitializeAsync()
     {
         StatusText = "既存データを確認しています…";
-        await _users.RegisterExistingDataDirsAsync();
-        await _users.RegisterExistingSearchDirsAsync();
+        if (!IsReadOnly)
+        {
+            await _users.RegisterExistingDataDirsAsync();
+            await _users.RegisterExistingSearchDirsAsync();
+        }
         await RefreshUsersAsync();
         await RefreshSearchesAsync();
         await RefreshTagsAsync();   // Users / Searches が埋まってからタグを反映
         RestoreTagFilter();
 
-        var targets = Users.Select(u => u.Username)
-            .Concat(Searches.Select(s => s.Username))
-            .ToList();
-        foreach (var username in targets)
+        if (!IsReadOnly)
         {
-            var progress = new Progress<ImportProgress>(p =>
-                StatusText = $"{username} を取込中… {p.BytesDone * 100 / Math.Max(1, p.BytesTotal)}% ({p.Imported:N0}件)");
-            var result = await _importer.ImportUserAsync(username, progress);
-            if (result.NewTweets > 0 || result.SkippedLines > 0)
-                StatusText = $"{username}: 新規 {result.NewTweets:N0}件を取込" +
-                             (result.SkippedLines > 0 ? $" (壊れ行 {result.SkippedLines} をスキップ)" : "");
+            var targets = Users.Select(u => u.Username)
+                .Concat(Searches.Select(s => s.Username))
+                .ToList();
+            foreach (var username in targets)
+            {
+                var progress = new Progress<ImportProgress>(p =>
+                    StatusText = $"{username} を取込中… {p.BytesDone * 100 / Math.Max(1, p.BytesTotal)}% ({p.Imported:N0}件)");
+                var result = await _importer.ImportUserAsync(username, progress);
+                if (result.NewTweets > 0 || result.SkippedLines > 0)
+                    StatusText = $"{username}: 新規 {result.NewTweets:N0}件を取込" +
+                                 (result.SkippedLines > 0 ? $" (壊れ行 {result.SkippedLines} をスキップ)" : "");
+            }
+            await RefreshUsersAsync();
+            await RefreshSearchesAsync();
         }
-        await RefreshUsersAsync();
-        await RefreshSearchesAsync();
-        StatusText = "準備完了";
+        StatusText = IsReadOnly ? "準備完了 (閲覧専用モード)" : "準備完了";
         _boundsCacheKey = null;   // 起動時取込の分を年リストへ反映
 
         // タグフィルタ復元で Users[0] が非表示になりうるため、表示中の先頭を選ぶ
@@ -957,7 +970,7 @@ public sealed partial class MainViewModel : ObservableObject
         return error;
     }
 
-    private bool CanRebuild() => SelectedUser is not null && !IsFetching;
+    private bool CanRebuild() => SelectedUser is not null && !IsFetching && !IsReadOnly;
 
     [RelayCommand(CanExecute = nameof(CanRebuild))]
     private async Task Rebuild()

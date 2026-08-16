@@ -342,6 +342,7 @@ public sealed class TweetRepository
     /// <summary>手動トグル用の即時書込。</summary>
     public async Task SetReadAsync(string tweetId, string username, bool read)
     {
+        _db.ThrowIfReadOnly();
         await _db.WriteLock.WaitAsync().ConfigureAwait(false);
         try
         {

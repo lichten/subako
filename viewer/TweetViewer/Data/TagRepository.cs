@@ -62,6 +62,7 @@ public sealed class TagRepository
     /// <summary>タグ作成。同名 (大文字小文字無視) が既存ならその tag_id を返す。</summary>
     public async Task<long> AddAsync(string name)
     {
+        _db.ThrowIfReadOnly();
         await _db.WriteLock.WaitAsync().ConfigureAwait(false);
         try
         {
@@ -97,6 +98,7 @@ public sealed class TagRepository
     public async Task AssignManyAsync(
         IReadOnlyList<string> usernames, IReadOnlyList<long> tagIds)
     {
+        _db.ThrowIfReadOnly();
         if (usernames.Count == 0 || tagIds.Count == 0)
             return;
         await _db.WriteLock.WaitAsync().ConfigureAwait(false);
@@ -139,6 +141,7 @@ public sealed class TagRepository
     /// <summary>タグ削除 (全ユーザーからの付与も同一トランザクションで削除)。</summary>
     public async Task DeleteAsync(long tagId)
     {
+        _db.ThrowIfReadOnly();
         await _db.WriteLock.WaitAsync().ConfigureAwait(false);
         try
         {
@@ -165,6 +168,7 @@ public sealed class TagRepository
 
     private async Task ExecuteWriteAsync(string sql, string username, long tagId)
     {
+        _db.ThrowIfReadOnly();
         await _db.WriteLock.WaitAsync().ConfigureAwait(false);
         try
         {

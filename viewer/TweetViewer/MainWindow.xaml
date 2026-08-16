@@ -27,7 +27,7 @@
             <MenuItem Header="ブラウザで開く"
                       Command="{Binding OpenInBrowserCommand}" />
             <MenuItem Header="{Binding AddAuthorMenuHeader}"
-                      IsEnabled="{Binding CanAddAuthor}"
+                      IsEnabled="{Binding CanAddAuthorNow}"
                       Click="MenuAddAuthor_Click" />
             <Separator />
             <MenuItem Header="既読/未読を切り替え"
@@ -107,10 +107,11 @@
         <DockPanel Grid.Row="0" Grid.Column="0" Background="#F4F4F6">
             <DockPanel DockPanel.Dock="Top" Margin="8">
                 <Button DockPanel.Dock="Right" Content="＋" Width="28" Height="28"
-                        ToolTip="ユーザーを追加" Click="AddUser_Click" />
+                        ToolTip="ユーザーを追加" Click="AddUser_Click"
+                        IsEnabled="{Binding CanStartFetch}" />
                 <Button DockPanel.Dock="Right" Content="⇩" Width="28" Height="28" Margin="0,0,4,0"
                         Click="ImportFollowings_Click"
-                        IsEnabled="{Binding IsFetching, Converter={StaticResource InverseBool}}"
+                        IsEnabled="{Binding CanStartFetch}"
                         ToolTip="指定アカウントがフォロー中のアカウントをまとめて登録します(ツイートは取得しません)" />
                 <TextBlock Text="ユーザー" FontWeight="Bold" VerticalAlignment="Center" />
             </DockPanel>
@@ -126,7 +127,7 @@
             <!-- 上のタグフィルタで絞り込んだ結果に対して一括更新する -->
             <Button DockPanel.Dock="Top" Margin="8,0,8,6" Padding="4,2"
                     Content="表示中をすべて更新..." Click="UpdateAllVisible_Click"
-                    IsEnabled="{Binding IsFetching, Converter={StaticResource InverseBool}}"
+                    IsEnabled="{Binding CanStartFetch}"
                     ToolTip="サイドバーに表示中のユーザーと検索を上から順に差分更新します(合計リクエスト数の上限を指定)" />
             <!-- 統合タイムライン (SelectedUser / SelectedSearch と相互排他の第 3 の選択状態) -->
             <ToggleButton DockPanel.Dock="Top" Margin="8,0,8,6" Padding="4,3"
@@ -137,10 +138,12 @@
             <DockPanel DockPanel.Dock="Bottom" MaxHeight="220">
                 <DockPanel DockPanel.Dock="Top" Margin="8,4">
                     <Button DockPanel.Dock="Right" Content="＋" Width="28" Height="28"
-                            ToolTip="X 全体をキーワード検索して保存" Click="AddSearch_Click" />
+                            ToolTip="X 全体をキーワード検索して保存" Click="AddSearch_Click"
+                            IsEnabled="{Binding CanStartFetch}" />
                     <!-- 日本語圏でその日話題になったツイート (docs/trending-jp.md) -->
                     <Button DockPanel.Dock="Right" Content="🔥" Width="28" Height="28" Margin="0,0,4,0"
-                            ToolTip="今日の話題 (日本) を取得します" Click="AddTrending_Click" />
+                            ToolTip="今日の話題 (日本) を取得します" Click="AddTrending_Click"
+                            IsEnabled="{Binding CanStartFetch}" />
                     <TextBlock Text="検索" FontWeight="Bold" VerticalAlignment="Center" />
                 </DockPanel>
                 <ListBox ItemsSource="{Binding SearchesView}"
@@ -152,7 +155,8 @@
                         <DataTemplate DataType="{x:Type vm:SearchItemViewModel}">
                             <Grid Margin="4,4" Background="Transparent">
                                 <Grid.ContextMenu>
-                                    <ContextMenu>
+                                    <!-- 全項目が書込操作のため、閲覧専用モードでは Opened で一括無効化 -->
+                                    <ContextMenu Opened="ArchiveContextMenu_Opened">
                                         <MenuItem Header="更新 (差分取得)..." Click="MenuSearchUpdate_Click" />
                                         <!-- 期間を絞ったクエリでは 30 日窓と競合して必ず 0 件になる
                                              (fetcher も exit 1 で拒否する。docs/trending-jp.md §10.3-2) -->
@@ -220,7 +224,8 @@
                     <DataTemplate DataType="{x:Type vm:UserItemViewModel}">
                         <Grid Margin="4,6" Background="Transparent">
                             <Grid.ContextMenu>
-                                <ContextMenu>
+                                <!-- 全項目が書込操作のため、閲覧専用モードでは Opened で一括無効化 -->
+                                <ContextMenu Opened="ArchiveContextMenu_Opened">
                                     <MenuItem Header="更新 (差分取得)" Click="MenuUpdate_Click" />
                                     <MenuItem Header="全期間を取得 (バックフィル)..." Click="MenuBackfill_Click" />
                                     <MenuItem Header="不足画像を取得 (API 不使用)" Click="MenuFetchImages_Click" />
@@ -283,9 +288,8 @@
                             <Button Grid.Column="3" Content="更新" Padding="6,2" Margin="2,0"
                                     VerticalAlignment="Center" Tag="{Binding}"
                                     Click="UpdateUser_Click"
-                                    IsEnabled="{Binding DataContext.IsFetching,
-                                        RelativeSource={RelativeSource AncestorType=Window},
-                                        Converter={StaticResource InverseBool}}" />
+                                    IsEnabled="{Binding DataContext.CanStartFetch,
+                                        RelativeSource={RelativeSource AncestorType=Window}}" />
                         </Grid>
                     </DataTemplate>
                 </ListBox.ItemTemplate>
@@ -615,6 +619,13 @@
 
         <!-- ステータスバー (取得中の項目を StatusText より前に置き、リンク位置を安定させる) -->
         <StatusBar Grid.Row="1" Grid.ColumnSpan="3">
+            <StatusBarItem>
+                <Border Background="#E8912D" CornerRadius="3" Padding="6,1"
+                        Visibility="{Binding IsReadOnly, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="閲覧専用モード" Foreground="White" FontSize="11"
+                               ToolTip="viewer.db に一切書き込みません (既読・タグは保存されません)。設定から解除できます" />
+                </Border>
+            </StatusBarItem>
             <StatusBarItem>
                 <StackPanel Orientation="Horizontal"
                             Visibility="{Binding IsFetching, Converter={StaticResource BoolToVis}}">

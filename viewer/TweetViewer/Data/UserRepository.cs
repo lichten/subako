@@ -58,6 +58,7 @@ public sealed class UserRepository
     /// <summary>ユーザー登録 + data/&lt;username&gt;/ の作成。既存なら何もしない。</summary>
     public async Task<bool> AddAsync(string username)
     {
+        _db.ThrowIfReadOnly();
         await _db.WriteLock.WaitAsync().ConfigureAwait(false);
         try
         {
@@ -98,6 +99,7 @@ public sealed class UserRepository
     public async Task<List<string>> AddManyAsync(
         IReadOnlyList<(string Username, string? DisplayName)> users)
     {
+        _db.ThrowIfReadOnly();
         if (users.Count == 0)
             return [];
         await _db.WriteLock.WaitAsync().ConfigureAwait(false);
@@ -138,6 +140,7 @@ public sealed class UserRepository
     /// <summary>data/ 直下の tweets.jsonl を持つディレクトリを users に自動登録する。</summary>
     public async Task<int> RegisterExistingDataDirsAsync()
     {
+        _db.ThrowIfReadOnly();
         if (!Directory.Exists(_db.DataDir))
             return 0;
         var found = Directory.EnumerateDirectories(_db.DataDir)
@@ -157,6 +160,7 @@ public sealed class UserRepository
     /// <summary>data/searches/ 直下の検索バケットを users に自動登録する (CLI で作った検索も GUI に出す)。</summary>
     public async Task<int> RegisterExistingSearchDirsAsync()
     {
+        _db.ThrowIfReadOnly();
         var searchesDir = Path.Combine(_db.DataDir, "searches");
         if (!Directory.Exists(searchesDir))
             return 0;
@@ -180,6 +184,7 @@ public sealed class UserRepository
     /// </summary>
     public async Task DeleteArchiveAsync(string username)
     {
+        _db.ThrowIfReadOnly();
         await _db.WriteLock.WaitAsync().ConfigureAwait(false);
         try
         {

@@ -1,11 +1,12 @@
 <Window x:Class="TweetViewer.Views.SettingsDialog"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="設定" Height="340" Width="560"
+        Title="設定" Height="420" Width="560"
         WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
         WindowStyle="ToolWindow">
     <Grid Margin="12">
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -39,7 +40,16 @@
             <TextBox x:Name="PythonPathBox" Margin="0,4,0,0" VerticalContentAlignment="Center" />
         </StackPanel>
 
-        <StackPanel Grid.Row="5" Orientation="Horizontal" HorizontalAlignment="Right"
+        <StackPanel Grid.Row="5" Margin="0,12,0,0">
+            <CheckBox x:Name="ReadOnlyBox"
+                      Content="閲覧専用モード — 既読・タグなどを書き込まない (mode=ro)" />
+            <TextBlock TextWrapping="Wrap" Foreground="#666" FontSize="12" Margin="22,4,0,0">
+                別の PC (Windows 版・Mac 版) と同時に使うときの既読ロストを防げます。
+                変更は再起動後に反映されます。
+            </TextBlock>
+        </StackPanel>
+
+        <StackPanel Grid.Row="6" Orientation="Horizontal" HorizontalAlignment="Right"
                     VerticalAlignment="Bottom">
             <Button Content="保存" Width="80" IsDefault="True" Click="Ok_Click" />
             <Button Content="キャンセル" Width="80" Margin="8,0,0,0" IsCancel="True" />

@@ -57,19 +57,41 @@ public sealed class ViewerDatabase
     public string DataDir { get; }
     public string DbPath { get; }
 
+    /// <summary>閲覧専用モード (settings.json の ReadOnlyMode)。起動時に決まり以後不変。</summary>
+    public bool IsReadOnly { get; }
+
     private readonly string _connectionString;
 
-    public ViewerDatabase(string dataDir)
+    public ViewerDatabase(string dataDir, bool readOnly = false)
     {
         DataDir = dataDir;
-        Directory.CreateDirectory(dataDir);
+        IsReadOnly = readOnly;
+        if (!readOnly)
+            Directory.CreateDirectory(dataDir);
         DbPath = Path.Combine(dataDir, "viewer.db");
-        _connectionString = new SqliteConnectionStringBuilder
-        {
-            DataSource = DbPath,
-            Mode = SqliteOpenMode.ReadWriteCreate,
-            Pooling = true,
-        }.ToString();
+        _connectionString = readOnly
+            ? new SqliteConnectionStringBuilder
+            {
+                // 同期中の WAL に巻き込まれないよう immutable で開く (docs/mac-port-notes.md §3)。
+                // immutable は builder に無いため URI 形式で渡す (SQLitePCLRaw e_sqlite3 は
+                // URI 有効)。SQLite の URI は Windows でもスラッシュ区切り
+                DataSource = "file:" + DbPath.Replace('\\', '/') + "?immutable=1",
+                Mode = SqliteOpenMode.ReadOnly,
+                Pooling = true,
+            }.ToString()
+            : new SqliteConnectionStringBuilder
+            {
+                DataSource = DbPath,
+                Mode = SqliteOpenMode.ReadWriteCreate,
+                Pooling = true,
+            }.ToString();
+    }
+
+    /// <summary>書込メソッドの先頭で呼ぶ関所。UI 側の無効化を突き抜けたバグの検出器。</summary>
+    public void ThrowIfReadOnly()
+    {
+        if (IsReadOnly)
+            throw new ReadOnlyDatabaseException();
     }
 
     /// <summary>書込は呼び出し側で直列化する(JsonlImporter / ReadMarkQueue が唯一の書き手)。</summary>
@@ -79,14 +101,34 @@ public sealed class ViewerDatabase
     {
         var conn = new SqliteConnection(_connectionString);
         conn.Open();
-        using var cmd = conn.CreateCommand();
-        cmd.CommandText = "PRAGMA busy_timeout = 5000; PRAGMA synchronous = NORMAL;";
-        cmd.ExecuteNonQuery();
+        // 閲覧専用では一切の状態変更コマンドを発行しない。immutable 接続はロックを
+        // 取らないので busy は発生せず、synchronous は書込専用の設定
+        if (!IsReadOnly)
+        {
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = "PRAGMA busy_timeout = 5000; PRAGMA synchronous = NORMAL;";
+            cmd.ExecuteNonQuery();
+        }
         return conn;
     }
 
     public void EnsureCreated()
     {
+        if (IsReadOnly)
+        {
+            // 版が完全一致の DB だけを開く (Mac 版と同じ規則)。DDL・マイグレーションは
+            // 実行できないため、古い版は書込可能モードで一度開いてもらう
+            if (!File.Exists(DbPath))
+                throw new ReadOnlyNeedsMigrationException(0, SchemaVersion);
+            using var roConn = OpenConnection();
+            var version = TryReadSchemaVersion(roConn);
+            if (version > SchemaVersion)
+                throw new SchemaTooNewException(version.Value, SchemaVersion);
+            if (version is null || version < SchemaVersion)
+                throw new ReadOnlyNeedsMigrationException(version ?? 0, SchemaVersion);
+            return;
+        }
+
         using var conn = OpenConnection();
         // 版チェックは DDL より前に行う。後にすると、将来 tweets の列を削除・改名した
         // 版の DB に対して CREATE/ALTER が先に走り、分かりやすいメッセージではなく
@@ -213,6 +255,9 @@ public sealed class ViewerDatabase
     /// </summary>
     public void Checkpoint()
     {
+        // 閲覧専用では WAL 自体を開いていない (immutable=1) ので何もしない
+        if (IsReadOnly)
+            return;
         using var conn = OpenConnection();
         using var cmd = conn.CreateCommand();
         cmd.CommandText = "PRAGMA wal_checkpoint(TRUNCATE);";

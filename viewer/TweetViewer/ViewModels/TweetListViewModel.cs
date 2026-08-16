@@ -176,10 +176,14 @@ public sealed partial class TweetListViewModel : ObservableObject
         }
     }
 
+    /// <summary>閲覧専用モード (既読の書込・楽観更新の要否判定に使う)。</summary>
+    public bool IsReadOnly => _db.IsReadOnly;
+
     /// <summary>スクロール既読検知からの呼び出し。楽観更新+バッチ書込キューへ。</summary>
     public void MarkSeen(TweetItemViewModel item)
     {
-        if (item.IsRead)
+        // 閲覧専用では楽観 UI 更新の前に抜ける — UI 上も未読のまま (Mac 版と同じ)
+        if (IsReadOnly || item.IsRead)
             return;
         item.IsRead = true;
         _readQueue.Enqueue(item.TweetId, item.Username);
@@ -189,6 +193,8 @@ public sealed partial class TweetListViewModel : ObservableObject
     /// <summary>手動トグル(即時書込)。</summary>
     public async Task ToggleReadAsync(TweetItemViewModel item)
     {
+        if (IsReadOnly)
+            return;   // メニューは CanExecute で無効化済み。三重目の防衛
         var newValue = !item.IsRead;
         item.IsRead = newValue;
         await _repo.SetReadAsync(item.TweetId, item.Username, newValue);

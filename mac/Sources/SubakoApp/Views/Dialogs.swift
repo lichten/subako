@@ -45,7 +45,7 @@ struct FirstRunSheet: View {
     }
 }
 
-/// 設定 (§2.1 の 3 項目 + Mac 版独自の閲覧専用モード)。
+/// 設定 (§2.1 の 4 項目。閲覧専用モードは Windows 版と共通 — viewer-features.md §1.4)。
 struct SettingsSheet: View {
     @Bindable var app: AppModel
     @Environment(\.dismiss) private var dismiss
