@@ -62,6 +62,12 @@ struct MediaViewerView: View {
         state.entries.indices.contains(state.index) ? state.entries[state.index] : nil
     }
 
+    /// 画像読み込み .task の再実行キー (開き直し回数 + 位置)
+    private struct LoadKey: Equatable {
+        let showCount: Int
+        let index: Int
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             ZStack {
@@ -84,14 +90,20 @@ struct MediaViewerView: View {
             }
             footer
         }
-        .task(id: state.index) {
+        // id は index だけでは不十分: ウィンドウを使い回して別ツイートを開き直したとき
+        // index が同じ (0 → 0 など) だと再実行されず、前回の画像が残ってしまう。
+        // showCount を組にして show() のたびに必ず読み込み直す
+        .task(id: LoadKey(showCount: state.showCount, index: state.index)) {
             image = nil
             guard let entry else { return }
             let path = entry.localPath
             // 原寸デコード (§6.2)
-            image = await Task.detached(priority: .userInitiated) {
+            let loaded = await Task.detached(priority: .userInitiated) {
                 ImageBox(NSImage(contentsOfFile: path))
             }.value.image
+            // デコード中に別の画像へ切り替わっていたら (task はキャンセル済み) 書き戻さない
+            guard !Task.isCancelled else { return }
+            image = loaded
         }
         // onKeyPress は focusable より後に付けること。逆順だとフォーカスを持つビューの
         // 外側になり、ハンドラが一度も呼ばれない (以前はこれで ←/→/Esc が全滅していた)。
