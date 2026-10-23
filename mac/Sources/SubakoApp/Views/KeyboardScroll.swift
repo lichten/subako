@@ -24,6 +24,9 @@ final class ScrollTracker {
     var viewportHeight: CGFloat = 0
     /// カードごとの表示フレーム (scrollView 座標系 = ビューポート相対)。自動既読の判定に使う
     var cardFrames: [String: CGRect] = [:]
+    /// カードごとの「上端から連続して画面に映った高さ」(§8.1 の累積)。
+    /// 既読になったら消え、表示対象の切替で空に戻す
+    var readCoverage: [String: CGFloat] = [:]
     /// スクロール静止を待つタイマー (§8.1)
     var readTimer: Timer?
     /// 直前に指示した目標位置。キーリピート中は計測値の更新がキーの速さに

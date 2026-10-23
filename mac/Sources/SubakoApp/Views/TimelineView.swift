@@ -76,6 +76,7 @@ struct TimelineView: View {
             // 切替前のスナップショットで既読化が走らないようタイマーも止める
             tracker.readTimer?.invalidate()
             tracker.cardFrames = [:]
+            tracker.readCoverage = [:]
             scrollPosition.scrollTo(edge: .top)
         }
         .onChange(of: app.timelineLoadedOnce) {
@@ -90,7 +91,8 @@ struct TimelineView: View {
     }
 
     /// スクロールが 300ms 静止したら、ビューポート内に完全表示されているカード
-    /// (およびビューポートより背が高く下端を通過したカード) を既読にする (§8.1)。
+    /// (およびビューポートより背が高く下端を通過したカード、静止をまたいで上端から
+    /// 下端まで映ったカード) を既読にする (§8.1)。
     private func restartReadTimer() {
         guard !app.isReadOnly else { return }
         tracker.readTimer?.invalidate()
@@ -105,8 +107,11 @@ struct TimelineView: View {
 
     @MainActor
     private func markVisibleAsRead() {
-        // frames はビューポート相対 (scrollView 座標系)。contentOffset は混ぜない
-        let ids = ScrollReadRule.visibleIds(
+        // frames はビューポート相対 (scrollView 座標系)。contentOffset は混ぜない。
+        // 累積 (readCoverage) は実体化中のカードに限らず持ち続ける — LazyVStack が
+        // 画面外で破棄したカードが戻ってきたとき、続きから積めるようにするため
+        let ids = ScrollReadRule.advance(
+            coverage: &tracker.readCoverage,
             viewportHeight: tracker.viewportHeight,
             frames: tracker.cardFrames.map {
                 ScrollReadRule.Frame(id: $0.key, top: $0.value.minY, height: $0.value.height)

@@ -101,4 +101,95 @@ import Testing
         ]
         #expect(ids(frames) == ["a", "c"])
     }
+
+    // --- 静止をまたいだ累積 (上半分 → 下半分と分かれて映ったカードを取りこぼさない) ---
+
+    /// 1 回の静止を累積に反映し、既読にすべき id を返す
+    private func settle(
+        _ coverage: inout [String: CGFloat], _ frames: [ScrollReadRule.Frame]
+    ) -> [String] {
+        ScrollReadRule.advance(coverage: &coverage, viewportHeight: Self.viewport, frames: frames)
+    }
+
+    @Test func cardSplitAcrossTwoPagesIsMarkedOnTheSecondRest() {
+        // Space (= 800 − 48 = 752px) の前後。1 回目は下端で 200px だけ見えている
+        var coverage: [String: CGFloat] = [:]
+        #expect(settle(&coverage, [.init(id: "a", top: 600, height: 300)]).isEmpty)
+        #expect(coverage["a"] == 200)
+        // 2 回目は上端が 152px 切れている (= 1 回目に見た 200px の内側から続く)
+        #expect(settle(&coverage, [.init(id: "a", top: -152, height: 300)]) == ["a"])
+    }
+
+    @Test func markedCardIsRemovedFromCoverage() {
+        var coverage: [String: CGFloat] = [:]
+        _ = settle(&coverage, [.init(id: "a", top: 600, height: 300)])
+        _ = settle(&coverage, [.init(id: "a", top: -152, height: 300)])
+        #expect(coverage["a"] == nil)
+    }
+
+    @Test func gapBetweenRestsDoesNotConnectCoverage() {
+        // 1 回目に見た 200px の先 (260px) から見え始めた = 途中 60px が映っていない
+        var coverage: [String: CGFloat] = [:]
+        _ = settle(&coverage, [.init(id: "a", top: 600, height: 300)])
+        #expect(settle(&coverage, [.init(id: "a", top: -260, height: 300)]).isEmpty)
+        #expect(coverage["a"] == 200)   // 積まれない
+    }
+
+    @Test func cardWhoseTopWasNeverSeenIsNotMarked() {
+        // Shift+Space で上から入ってきた下半分だけのカード
+        var coverage: [String: CGFloat] = [:]
+        #expect(settle(&coverage, [.init(id: "a", top: -100, height: 300)]).isEmpty)
+        #expect(coverage["a"] == nil)
+    }
+
+    @Test func cardOutsideViewportLeavesCoverageUntouched() {
+        var coverage: [String: CGFloat] = ["a": 200]
+        _ = settle(&coverage, [.init(id: "a", top: 900, height: 300)])    // 下に流れた
+        _ = settle(&coverage, [.init(id: "a", top: -400, height: 300)])   // 上に流れた
+        #expect(coverage["a"] == 200)
+    }
+
+    @Test func tallCardReadAcrossPagesIsMarkedWhenItsBottomIsReached() {
+        // 1200px のカードを top 100 → Space (−752) → top −652 で読み切る
+        var coverage: [String: CGFloat] = [:]
+        #expect(settle(&coverage, [.init(id: "a", top: 100, height: 1200)]).isEmpty)
+        #expect(coverage["a"] == 700)
+        #expect(settle(&coverage, [.init(id: "a", top: -652, height: 1200)]) == ["a"])
+    }
+
+    @Test func cardThatGrewAfterPartialCoverageWaitsForItsNewBottom() {
+        // 上半分を見たあと画像デコードで 300 → 1000px に伸びた。旧高さぶんの 300px を
+        // 見終えても既読にはせず、新しい下端が映るまで待つ
+        var coverage: [String: CGFloat] = [:]
+        _ = settle(&coverage, [.init(id: "a", top: 600, height: 300)])
+        #expect(settle(&coverage, [.init(id: "a", top: -152, height: 1000)]).isEmpty)
+        #expect(coverage["a"] == 952)
+        #expect(settle(&coverage, [.init(id: "a", top: -300, height: 1000)]) == ["a"])
+    }
+
+    @Test func coverageJoinWithinToleranceConnects() {
+        // 端数座標で可視開始が累積を 0.5pt だけ超えても接続扱い
+        var coverage: [String: CGFloat] = ["a": 200]
+        #expect(settle(&coverage, [.init(id: "a", top: -200.5, height: 300)]) == ["a"])
+    }
+
+    @Test func coverageJoinBeyondToleranceDoesNotConnect() {
+        var coverage: [String: CGFloat] = ["a": 200]
+        #expect(settle(&coverage, [.init(id: "a", top: -201.5, height: 300)]).isEmpty)
+    }
+
+    @Test func statelessRuleEqualsAdvanceWithEmptyCoverage() {
+        // visibleIds は「累積なしの 1 回判定」。従来規則の上位互換であることの回帰ガード
+        let frames = [
+            ScrollReadRule.Frame(id: "full", top: 100, height: 300),
+            ScrollReadRule.Frame(id: "clipped", top: -10, height: 300),
+            ScrollReadRule.Frame(id: "tall", top: -500, height: 1200),
+            ScrollReadRule.Frame(id: "below", top: 700, height: 300),
+        ]
+        var coverage: [String: CGFloat] = [:]
+        #expect(settle(&coverage, frames) == ["full", "tall"])
+        #expect(ids(frames) == ["full", "tall"])
+        // 画面内に一部でも映った未読カードだけが累積に残る
+        #expect(coverage == ["below": 100])
+    }
 }
