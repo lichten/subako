@@ -878,9 +878,9 @@ final class AppModel {
                     username: username, mode: mode, dataDir: dataDir,
                     maxRequests: maxRequests, searchQuery: searchQuery,
                     backfillSince: backfillSince
-                ) { [weak self] line in
+                ) { line in
                     Task { @MainActor in
-                        self?.appendFetchLog(line)
+                        self.appendFetchLog(line)
                     }
                 }
             } catch {
@@ -965,9 +965,9 @@ final class AppModel {
                         mode: target.isSearch ? .searchUpdate : .update,
                         dataDir: dataDir, maxRequests: granted,
                         searchQuery: target.query
-                    ) { [weak self] line in
+                    ) { line in
                         Task { @MainActor in
-                            self?.appendFetchLog(line)
+                            self.appendFetchLog(line)
                         }
                     }
                 } catch {
@@ -1024,9 +1024,9 @@ final class AppModel {
             let result = try await process.run(
                 username: source, mode: .followings,
                 dataDir: settings.effectiveDataDir, maxRequests: maxRequests
-            ) { [weak self] line in
+            ) { line in
                 Task { @MainActor in
-                    self?.appendFetchLog(line)
+                    self.appendFetchLog(line)
                 }
             }
             return result
